@@ -369,6 +369,7 @@ export function createInitialGameState(
       discard: [],
       pendingConquest: null,
       lastCombat: null,
+      lastReinforce: null,
       winnerId: null,
       winReason: null,
       log: [],
@@ -433,6 +434,7 @@ export function createInitialGameState(
     discard: [],
     pendingConquest: null,
     lastCombat: null,
+    lastReinforce: null,
     winnerId: null,
     winReason: null,
     log: [
@@ -541,7 +543,7 @@ function addLog(
       timestamp: Date.now(),
     },
     ...state.log,
-  ].slice(0, 40);
+  ].slice(0, 20);
 }
 
 function drawCard(state: GameState, player: Player, rng: () => number): TerritoryCard | null {
@@ -675,6 +677,8 @@ function executeSingleRoll(
     id: state.nextEventId++,
     attackerId: attacker.id,
     defenderId: defender.id,
+    attackerColor: attacker.color,
+    defenderColor: defender.color,
     fromId,
     toId,
     attackerDice,
@@ -821,6 +825,14 @@ export function applyAction(
       const amt = sanitizeInt(action.amount, 1, state.reinforcementsLeft);
       t.armies += amt;
       state.reinforcementsLeft -= amt;
+      state.lastReinforce = {
+        id: state.nextEventId++,
+        playerId: player.id,
+        playerColor: player.color,
+        territoryId: action.territoryId,
+        amount: amt,
+        timestamp: Date.now(),
+      };
       if (state.reinforcementsLeft === 0) {
         state.phase = 'ATTACK';
         state.midTurnReinforce = false;
@@ -1004,6 +1016,7 @@ export function sanitizeStateForPlayer(state: GameState, viewerPlayerId: string 
     territories: state.territories,
     pendingConquest: state.pendingConquest,
     lastCombat: state.lastCombat,
+    lastReinforce: state.lastReinforce,
     winnerId: state.winnerId,
     winReason: state.winReason,
     log: state.log,

@@ -522,4 +522,44 @@ describe('Risiko Grande Cagliari Engine', () => {
     expect(res2.state.winnerId).toBe(p2Active.id);
     expect(res2.state.winReason).toContain('Presidio Metropolitano');
   });
+
+  it('records lastReinforce metadata, attacker/defender colors on CombatEvent, and keeps event log compact (<= 20)', () => {
+    let state = createInitialGameState(SAMPLE_4_PLAYERS, 'domination', () => 0.4);
+    const active = state.players[state.currentPlayerIndex];
+    const other = state.players[(state.currentPlayerIndex + 1) % state.players.length];
+
+    const myTerr = getPlayerTerritories(state, active.id)[0];
+    const reinforceRes = applyAction(state, active.id, {
+      type: 'PLACE_ARMIES',
+      territoryId: myTerr,
+      amount: 2,
+    });
+    expect(reinforceRes.error).toBeUndefined();
+    state = reinforceRes.state;
+    expect(state.lastReinforce).toMatchObject({
+      playerId: active.id,
+      playerColor: active.color,
+      territoryId: myTerr,
+      amount: 2,
+    });
+
+    const sanitized = sanitizeStateForPlayer(state, other.id);
+    expect(sanitized.lastReinforce?.territoryId).toBe(myTerr);
+
+    // Trigger combat and verify attackerColor & defenderColor are populated
+    state.phase = 'ATTACK';
+    state.reinforcementsLeft = 0;
+    state.territories.castello = { ownerId: active.id, armies: 5 };
+    state.territories.marina = { ownerId: other.id, armies: 2 };
+    const atkRes = applyAction(
+      state,
+      active.id,
+      { type: 'ATTACK', fromId: 'castello', toId: 'marina', diceCount: 3 },
+      () => 0.5,
+    );
+    expect(atkRes.error).toBeUndefined();
+    expect(atkRes.state.lastCombat?.attackerColor).toBe(active.color);
+    expect(atkRes.state.lastCombat?.defenderColor).toBe(other.color);
+    expect(atkRes.state.log.length).toBeLessThanOrEqual(20);
+  });
 });

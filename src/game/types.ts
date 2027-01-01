@@ -103,6 +103,8 @@ export interface CombatEvent {
   id: number;
   attackerId: string;
   defenderId: string;
+  attackerColor: PlayerColorId;
+  defenderColor: PlayerColorId;
   fromId: string;
   toId: string;
   attackerDice: number[];
@@ -113,6 +115,15 @@ export interface CombatEvent {
   blitzRolls?: number;
   totalAttackerLosses?: number;
   totalDefenderLosses?: number;
+  timestamp: number;
+}
+
+export interface ReinforceEvent {
+  id: number;
+  playerId: string;
+  playerColor: PlayerColorId;
+  territoryId: string;
+  amount: number;
   timestamp: number;
 }
 
@@ -148,6 +159,7 @@ export interface GameState {
   discard: TerritoryCard[];
   pendingConquest: PendingConquest | null;
   lastCombat: CombatEvent | null;
+  lastReinforce: ReinforceEvent | null;
   winnerId: string | null;
   winReason: string | null;
   log: LogEntry[];

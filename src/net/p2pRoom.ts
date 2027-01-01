@@ -22,11 +22,11 @@ const PEER_PREFIX = 'risiko-cagliari-v1-';
 const PLAYER_ID_STORAGE_KEY = 'risiko_cagliari_player_id';
 const PLAYER_NAME_STORAGE_KEY = 'risiko_cagliari_player_name';
 
-const PING_INTERVAL_MS = 10_000;
-const PONG_TIMEOUT_MS = 26_000;
+const PING_INTERVAL_MS = 6_000;
+const PONG_TIMEOUT_MS = 35_000;
 const HOST_STALE_SWEEP_MS = 15_000;
-const HOST_STALE_TIMEOUT_MS = 45_000;
-const RECONNECT_BACKOFF_MS = [1500, 2500, 4000, 6000, 8000];
+const HOST_STALE_TIMEOUT_MS = 60_000;
+const RECONNECT_BACKOFF_MS = [1200, 2200, 3500, 5000, 7500];
 
 const STUN_CONFIG: RTCConfiguration = {
   iceServers: [
@@ -182,6 +182,7 @@ export class RoomManager {
 
   private broadcastState(): void {
     if (this.kind === 'online-host') {
+      const now = Date.now();
       for (const entry of this.clientConns.values()) {
         if (entry.conn.open && entry.playerId) {
           const msg: HostToClientMessage = {
@@ -190,6 +191,7 @@ export class RoomManager {
           };
           try {
             entry.conn.send(msg);
+            entry.lastSeen = now;
           } catch {
             // ignore broken pipe; close/sweep will handle
           }
@@ -214,6 +216,20 @@ export class RoomManager {
     }
     const current = this.gameState.players[this.gameState.currentPlayerIndex];
     if (!current || !isAiControlled(current) || current.eliminated) return;
+
+    // Pace bot turns so human players clearly see dice roll and reinforcement animations
+    const now = Date.now();
+    const recentCombat =
+      this.gameState.lastCombat && now - this.gameState.lastCombat.timestamp < 2_500;
+    const recentReinforce =
+      this.gameState.lastReinforce && now - this.gameState.lastReinforce.timestamp < 1_500;
+    const delayMs = recentCombat
+      ? 2_350
+      : recentReinforce || this.gameState.phase === 'REINFORCE'
+        ? 1_200
+        : this.gameState.phase === 'ATTACK'
+          ? 1_150
+          : 780;
 
     this.botTimer = window.setTimeout(() => {
       if (!this.gameState) return;
@@ -240,7 +256,7 @@ export class RoomManager {
         this.gameState = fallbackRes.state;
         this.broadcastState();
       }
-    }, 520);
+    }, delayMs);
   }
 
   private cleanupNetwork(): void {
@@ -329,7 +345,7 @@ export class RoomManager {
           timestamp: Date.now(),
         },
         ...this.gameState.log,
-      ].slice(0, 40),
+      ].slice(0, 20),
       nextEventId: this.gameState.nextEventId + 1,
     };
   }
@@ -395,14 +411,21 @@ export class RoomManager {
       });
 
       conn.on('error', () => {
-        this.handleClientDisconnect(conn);
+        if (!conn.open) {
+          this.handleClientDisconnect(conn);
+        }
       });
     });
 
     peer.on('disconnected', () => {
       if (this.peer === peer && !peer.destroyed) {
-        this.status = 'reconnecting';
-        this.emit();
+        // Direct WebRTC channels to phones stay alive even if the public signaling WS blips:
+        // silently reconnect signaling in the background without flashing a false disconnect banner during a match.
+        const hasLiveChannels = Array.from(this.clientConns.values()).some((e) => e.conn.open);
+        if (!hasLiveChannels && !this.gameState) {
+          this.status = 'reconnecting';
+          this.emit();
+        }
         try {
           peer.reconnect();
         } catch {
@@ -593,7 +616,8 @@ export class RoomManager {
       if (!target) return;
       const occupant = this.lobbyPlayers.find((p) => p.color === msg.color && p.id !== msg.playerId);
       if (occupant) {
-        occupant.color = target.color;
+        this.sendError(conn, `Il colore è già stato scelto da ${occupant.name}.`);
+        return;
       }
       target.color = msg.color;
       this.broadcastState();
@@ -700,6 +724,7 @@ export class RoomManager {
 
       const conn = peer.connect(`${PEER_PREFIX}${this.roomCode}`, {
         reliable: true,
+        serialization: 'json',
       });
       this.hostConn = conn;
 
@@ -762,6 +787,8 @@ export class RoomManager {
       conn.on('error', () => {
         window.clearTimeout(timeoutId);
         if (this.hostConn !== conn) return;
+        // Do not tear down an open WebRTC channel on transient non-fatal warnings
+        if (conn.open) return;
         if (this.status === 'connecting' && !this.remoteRoom) {
           this.status = 'error';
           this.error = `Stanza ${this.roomCode} non trovata o non raggiungibile.`;
@@ -806,8 +833,12 @@ export class RoomManager {
 
     peer.on('disconnected', () => {
       if (this.peer === peer && !peer.destroyed) {
-        this.status = 'reconnecting';
-        this.emit();
+        // If our direct LAN/WebRTC DataChannel to the host is still open, keep playing smoothly
+        // and only reconnect the signaling WebSocket silently in the background!
+        if (!this.hostConn?.open) {
+          this.status = 'reconnecting';
+          this.emit();
+        }
         try {
           peer.reconnect();
         } catch {
@@ -963,6 +994,14 @@ export class RoomManager {
 
   selectColor(color: PlayerColorId): void {
     if (this.kind === 'online-client') {
+      const taken = this.remoteRoom?.lobbyPlayers.find(
+        (p) => p.color === color && p.id !== this.myPlayerId,
+      );
+      if (taken) {
+        this.error = `Il colore è già stato scelto da ${taken.name}.`;
+        this.emit();
+        return;
+      }
       this.hostConn?.send({
         type: 'SET_COLOR',
         playerId: this.myPlayerId,
@@ -974,7 +1013,12 @@ export class RoomManager {
     const target = this.lobbyPlayers.find((p) => p.id === this.myPlayerId);
     if (!target) return;
     const occupant = this.lobbyPlayers.find((p) => p.color === color && p.id !== this.myPlayerId);
-    if (occupant) occupant.color = target.color;
+    if (occupant) {
+      this.error = `Il colore è già stato scelto da ${occupant.name}.`;
+      this.emit();
+      return;
+    }
+    this.error = null;
     target.color = color;
     this.broadcastState();
   }

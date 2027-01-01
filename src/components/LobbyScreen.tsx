@@ -143,25 +143,47 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
             </div>
           )}
 
-          {/* Color picker for current user */}
+          {/* Color picker for current user — colors chosen by other players are locked */}
           {me && (
             <section className="color-picker-block">
-              <span className="field-label">Il tuo colore armate</span>
+              <span className="field-label">Il tuo colore armate (esclusivo)</span>
               <div className="color-swatches">
                 {PLAYER_COLORS.map((c) => {
                   const isMine = me.color === c.id;
+                  const takenBy = room.lobbyPlayers.find(
+                    (p) => p.color === c.id && p.id !== me.id,
+                  );
+                  const isTaken = Boolean(takenBy);
                   return (
                     <button
                       key={c.id}
                       type="button"
-                      className={`color-swatch-btn ${isMine ? 'selected' : ''}`}
+                      disabled={isTaken}
+                      className={`color-swatch-btn ${isMine ? 'selected' : ''} ${isTaken ? 'is-taken' : ''}`}
                       style={{ '--swatch': c.fill } as React.CSSProperties}
-                      onClick={() => manager.selectColor(c.id as PlayerColorId)}
-                      aria-label={`Scegli colore ${c.name}`}
+                      onClick={() => {
+                        if (!isTaken) manager.selectColor(c.id as PlayerColorId);
+                      }}
+                      aria-label={
+                        isTaken && takenBy
+                          ? `${c.name} già scelto da ${takenBy.name}`
+                          : `Scegli colore ${c.name}`
+                      }
                       aria-pressed={isMine}
+                      title={
+                        isTaken && takenBy
+                          ? `Già scelto da ${takenBy.name}`
+                          : `Scegli ${c.name}`
+                      }
                     >
-                      <span className="swatch-dot" />
-                      <span>{c.name.split(' ')[0]}</span>
+                      <span className="swatch-top-row">
+                        <span className="swatch-dot" />
+                        <span>{c.name.split(' ')[0]}</span>
+                        {isMine && <Check size={13} className="swatch-check" aria-hidden="true" />}
+                      </span>
+                      {isTaken && takenBy && (
+                        <span className="swatch-taken-tag">🔒 {takenBy.name}</span>
+                      )}
                     </button>
                   );
                 })}

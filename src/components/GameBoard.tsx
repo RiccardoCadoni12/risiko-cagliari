@@ -16,6 +16,8 @@ import {
   Swords,
   Trophy,
   Users,
+  Volume2,
+  VolumeX,
   WifiOff,
   X,
 } from 'lucide-react';
@@ -28,7 +30,14 @@ import {
 } from '../game/engine';
 import { COLOR_BY_ID, type ClientGameView } from '../game/types';
 import type { RoomManager, SessionSnapshot } from '../net/p2pRoom';
+import {
+  isSoundMuted,
+  playReinforcePop,
+  setSoundMuted,
+  unlockAudio,
+} from '../utils/soundFx';
 import { CagliariMap } from './CagliariMap';
+import { CombatBanner } from './CombatBanner';
 import {
   CardsModal,
   MissionModal,
@@ -58,6 +67,12 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
   const [moveAmount, setMoveAmount] = useState<number>(1);
   const [hintMsg, setHintMsg] = useState<string | null>(null);
   const [cardToast, setCardToast] = useState<string | null>(null);
+  const [reinforceToast, setReinforceToast] = useState<{
+    text: string;
+    color: string;
+  } | null>(null);
+  const [soundMuted, setMutedState] = useState<boolean>(() => isSoundMuted());
+  const [attackCooling, setAttackCooling] = useState(false);
 
   const [openModal, setOpenModal] = useState<
     'none' | 'briefing' | 'cards' | 'mission' | 'zones' | 'info' | 'victory'
@@ -67,13 +82,52 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
   const seenGameId = useRef<string>(game.id);
   const seenCardIds = useRef<Set<string> | null>(null);
   const announcedVictoryGameId = useRef<string | null>(null);
+  const seenReinforceId = useRef<number | null>(null);
+  const attackCooldownTimer = useRef<number | null>(null);
+
+  // Unlock iOS/Android Web Audio on first user interaction anywhere in the game board
+  useEffect(() => {
+    const onFirstGesture = () => unlockAudio();
+    window.addEventListener('pointerdown', onFirstGesture, { passive: true });
+    return () => window.removeEventListener('pointerdown', onFirstGesture);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (attackCooldownTimer.current !== null) {
+        window.clearTimeout(attackCooldownTimer.current);
+      }
+    };
+  }, []);
+
+  const toggleSoundMute = () => {
+    unlockAudio();
+    setMutedState((prev) => {
+      const next = !prev;
+      setSoundMuted(next);
+      return next;
+    });
+  };
+
+  const triggerAttackCooldown = (ms: number) => {
+    setAttackCooling(true);
+    if (attackCooldownTimer.current !== null) {
+      window.clearTimeout(attackCooldownTimer.current);
+    }
+    attackCooldownTimer.current = window.setTimeout(() => {
+      setAttackCooling(false);
+      attackCooldownTimer.current = null;
+    }, ms);
+  };
 
   useEffect(() => {
     if (seenGameId.current !== game.id) {
       seenGameId.current = game.id;
       seenCardIds.current = null;
       announcedVictoryGameId.current = null;
+      seenReinforceId.current = null;
       setCardToast(null);
+      setReinforceToast(null);
       setOpenModal('briefing');
     }
   }, [game.id]);
@@ -105,6 +159,26 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
   const me = game.players.find((p) => p.id === snapshot.myPlayerId);
   const activeColor = currentPlayer ? COLOR_BY_ID[currentPlayer.color] : COLOR_BY_ID.rosso;
 
+  // Detect reinforcement placements: play subtle pop sound and show clear banner when another player/Bot reinforces
+  useEffect(() => {
+    const ev = game.lastReinforce;
+    if (!ev || ev.id === seenReinforceId.current) return;
+    seenReinforceId.current = ev.id;
+    playReinforcePop();
+
+    if (ev.playerId !== snapshot.myPlayerId) {
+      const actor = game.players.find((p) => p.id === ev.playerId);
+      const tName = TERRITORY_BY_ID[ev.territoryId]?.shortName ?? ev.territoryId;
+      const col = COLOR_BY_ID[ev.playerColor]?.fill ?? '#1c7c54';
+      setReinforceToast({
+        text: `🛡️ ${actor?.name ?? 'Giocatore'} piazza +${ev.amount} su ${tName}`,
+        color: col,
+      });
+      const t = window.setTimeout(() => setReinforceToast(null), 2600);
+      return () => window.clearTimeout(t);
+    }
+  }, [game.lastReinforce?.id, game.players, snapshot.myPlayerId]);
+
   // Detect newly drawn or captured cards for the local viewer and show clear feedback
   useEffect(() => {
     if (!me) return;
@@ -135,7 +209,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
 
   useEffect(() => {
     if (!hintMsg) return;
-    const t = window.setTimeout(() => setHintMsg(null), 4200);
+    const t = window.setTimeout(() => setHintMsg(null), 3600);
     return () => window.clearTimeout(t);
   }, [hintMsg]);
 
@@ -170,11 +244,11 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
     }
   }, [game.turnNumber, game.currentPlayerIndex, isMyTurn]);
 
-  // Live dice combat banner whenever lastCombat changes (can also be closed manually)
+  // Live animated dice combat banner whenever lastCombat changes (stays visible 12s or until closed)
   useEffect(() => {
     if (!game.lastCombat) return;
     setShowCombatToast(true);
-    const t = window.setTimeout(() => setShowCombatToast(false), 7500);
+    const t = window.setTimeout(() => setShowCombatToast(false), 12_000);
     return () => window.clearTimeout(t);
   }, [game.lastCombat?.id]);
 
@@ -527,6 +601,21 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
           <div className="topbar-actions">
             <button
               type="button"
+              className="hud-labeled-btn hud-icon-only"
+              onClick={toggleSoundMute}
+              aria-label={soundMuted ? 'Attiva suoni' : 'Silenzia suoni'}
+              title={soundMuted ? 'Audio spento' : 'Audio attivo'}
+            >
+              {soundMuted ? (
+                <VolumeX size={16} aria-hidden="true" />
+              ) : (
+                <Volume2 size={16} aria-hidden="true" />
+              )}
+              <span>Audio</span>
+            </button>
+
+            <button
+              type="button"
               className="hud-labeled-btn"
               onClick={() => setOpenModal('mission')}
             >
@@ -652,6 +741,18 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
             </div>
           )}
 
+          {/* Other-player reinforcement banner */}
+          {reinforceToast && !showCombatToast && (
+            <div
+              className="map-toast reinforce-live-toast"
+              style={{ borderLeft: `5px solid ${reinforceToast.color}` }}
+              role="status"
+              aria-live="polite"
+            >
+              <span>{reinforceToast.text}</span>
+            </div>
+          )}
+
           {/* Error, hint, or newly drawn card toast */}
           {(snapshot.error || hintMsg || cardToast) && (
             <div
@@ -675,66 +776,18 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
             </div>
           )}
 
-          {/* Live Combat Dice Banner — manually dismissible */}
+          {/* Live Animated Combat Dice & Outcome Banner */}
           {showCombatToast && game.lastCombat && (
-            <div className="combat-banner" role="status" aria-live="polite">
-              <div className="combat-banner-header">
-                <span className="combat-title-text">
-                  <strong>{TERRITORY_BY_ID[game.lastCombat.fromId]?.shortName}</strong> ⚔️{' '}
-                  <strong>{TERRITORY_BY_ID[game.lastCombat.toId]?.shortName}</strong>
-                </span>
-                <div className="combat-header-right">
-                  {game.lastCombat.conquered ? (
-                    <span className="conquest-pill">
-                      {game.lastCombat.blitzRolls && game.lastCombat.blitzRolls > 1
-                        ? `Blitz (${game.lastCombat.blitzRolls}) · Preso!`
-                        : 'Conquistato!'}
-                    </span>
-                  ) : (
-                    <span className="losses-pill">
-                      {game.lastCombat.blitzRolls && game.lastCombat.blitzRolls > 1
-                        ? `Blitz (${game.lastCombat.blitzRolls}) · -${game.lastCombat.totalAttackerLosses ?? game.lastCombat.attackerLosses} / -${game.lastCombat.totalDefenderLosses ?? game.lastCombat.defenderLosses}`
-                        : `Att -${game.lastCombat.attackerLosses} · Dif -${game.lastCombat.defenderLosses}`}
-                    </span>
-                  )}
-                  <button
-                    type="button"
-                    className="combat-close-btn"
-                    onClick={() => setShowCombatToast(false)}
-                    aria-label="Chiudi risultato dadi"
-                  >
-                    <X size={15} aria-hidden="true" />
-                  </button>
-                </div>
-              </div>
-              <div className="dice-row">
-                <div className="dice-group">
-                  <span className="dice-tag">Att</span>
-                  {game.lastCombat.attackerDice.map((d, i) => {
-                    const defDie = game.lastCombat?.defenderDice[i];
-                    const won = defDie !== undefined && d > defDie;
-                    return (
-                      <span key={`a-${i}`} className={`die die-att ${won ? 'die-win' : ''}`}>
-                        {d}
-                      </span>
-                    );
-                  })}
-                </div>
-                <span className="dice-vs">vs</span>
-                <div className="dice-group">
-                  <span className="dice-tag">Dif</span>
-                  {game.lastCombat.defenderDice.map((d, i) => {
-                    const attDie = game.lastCombat?.attackerDice[i];
-                    const won = attDie !== undefined && d >= attDie;
-                    return (
-                      <span key={`d-${i}`} className={`die die-def ${won ? 'die-win' : ''}`}>
-                        {d}
-                      </span>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
+            <CombatBanner
+              combat={game.lastCombat}
+              attackerName={
+                game.players.find((p) => p.id === game.lastCombat?.attackerId)?.name ?? 'Attaccante'
+              }
+              defenderName={
+                game.players.find((p) => p.id === game.lastCombat?.defenderId)?.name ?? 'Difensore'
+              }
+              onClose={() => setShowCombatToast(false)}
+            />
           )}
         </div>
 
@@ -869,8 +922,8 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
             )}
           </div>
         ) : game.phase === 'REINFORCE' ? (
-          /* PHASE 1: REINFORCE (OR FORCED MID-TURN CARD TRADE) */
-          <div className="dock-stack">
+          /* PHASE 1: COMPACT 2-ROW PORTRAIT-FRIENDLY REINFORCE DOCK */
+          <div className="dock-stack dock-reinforce">
             {mustTradeCards ? (
               <button
                 type="button"
@@ -884,42 +937,47 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
               </button>
             ) : (
               <>
-                <div className="reinforce-header">
-                  <span className="reinforce-prompt">
-                    <Shield size={16} aria-hidden="true" />
-                    Aggiungi <strong>{game.reinforcementsLeft}</strong>{' '}
-                    {game.reinforcementsLeft === 1 ? 'armata' : 'armate'} — scegli territorio:
+                {/* Row 1: Fixed remaining counter + horizontally scrollable list of ALL owned territories */}
+                <div className="reinforce-strip-row">
+                  <span
+                    className="reinforce-count-pill"
+                    title={`Hai ${game.reinforcementsLeft} armate da piazzare`}
+                  >
+                    <Shield size={14} aria-hidden="true" />+{game.reinforcementsLeft}
                   </span>
+
+                  <div
+                    className="reinforce-chips-row"
+                    role="listbox"
+                    aria-label="I tuoi territori da rinforzare (scorri orizzontalmente)"
+                  >
+                    {myReinforceTerritories.map((tid) => {
+                      const isPicked = selectedId === tid;
+                      const def = TERRITORY_BY_ID[tid];
+                      const count = game.territories[tid]?.armies ?? 0;
+                      return (
+                        <button
+                          key={tid}
+                          type="button"
+                          role="option"
+                          aria-selected={isPicked}
+                          className={`reinforce-terr-chip ${isPicked ? 'selected' : ''}`}
+                          onClick={() => setSelectedId(tid)}
+                        >
+                          <span>{def.shortName}</span>
+                          <strong>({count})</strong>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
 
-                {/* Horizontal scrollable list of YOUR territories so even on small phones you can pick any territory easily */}
-                <div className="reinforce-chips-row" role="listbox" aria-label="I tuoi territori da rinforzare">
-                  {myReinforceTerritories.map((tid) => {
-                    const isPicked = selectedId === tid;
-                    const def = TERRITORY_BY_ID[tid];
-                    const count = game.territories[tid]?.armies ?? 0;
-                    return (
-                      <button
-                        key={tid}
-                        type="button"
-                        role="option"
-                        aria-selected={isPicked}
-                        className={`reinforce-terr-chip ${isPicked ? 'selected' : ''}`}
-                        onClick={() => setSelectedId(tid)}
-                      >
-                        <span>{def.shortName}</span>
-                        <strong>({count})</strong>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {/* Direct action buttons — tapping immediately adds armies! */}
+                {/* Row 2: Direct action buttons — tapping immediately adds armies with map ripple animation! */}
                 {selectedId && game.territories[selectedId]?.ownerId === snapshot.myPlayerId && (
                   <div className="dock-btn-row">
                     <button
                       type="button"
-                      className="btn-success flex-1"
+                      className="btn-success flex-1 btn-reinforce-main"
                       onClick={() => reinforceTerritory(selectedId, 1)}
                     >
                       +1 su {TERRITORY_BY_ID[selectedId].shortName}
@@ -927,7 +985,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
                     {game.reinforcementsLeft >= 3 && (
                       <button
                         type="button"
-                        className="btn-secondary"
+                        className="btn-secondary btn-reinforce-quick"
                         onClick={() => reinforceTerritory(selectedId, 3)}
                       >
                         +3
@@ -936,7 +994,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
                     {game.reinforcementsLeft > 1 && (
                       <button
                         type="button"
-                        className="btn-primary"
+                        className="btn-primary btn-reinforce-quick"
                         onClick={() => reinforceTerritory(selectedId, game.reinforcementsLeft)}
                       >
                         Tutte ({game.reinforcementsLeft})
@@ -968,7 +1026,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
                       <button
                         key={d}
                         type="button"
-                        disabled={d > maxAttDice}
+                        disabled={d > maxAttDice || attackCooling}
                         className={`dice-pick-btn ${Math.min(diceChoice, maxAttDice) === d ? 'active' : ''}`}
                         onClick={() => setDiceChoice(d)}
                       >
@@ -982,27 +1040,34 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
                   <button
                     type="button"
                     className="btn-danger flex-1"
-                    onClick={() =>
+                    disabled={attackCooling}
+                    onClick={() => {
+                      unlockAudio();
+                      triggerAttackCooldown(1300);
                       manager.dispatchAction({
                         type: 'ATTACK',
                         fromId: selectedId,
                         toId: targetId,
                         diceCount: Math.min(diceChoice, maxAttDice),
-                      })
-                    }
+                      });
+                    }}
                   >
-                    <Dices size={18} aria-hidden="true" /> Lancia Dadi
+                    <Dices size={18} aria-hidden="true" />{' '}
+                    {attackCooling ? 'Lancio dadi...' : 'Lancia Dadi'}
                   </button>
                   <button
                     type="button"
                     className="btn-primary"
-                    onClick={() =>
+                    disabled={attackCooling}
+                    onClick={() => {
+                      unlockAudio();
+                      triggerAttackCooldown(1700);
                       manager.dispatchAction({
                         type: 'BLITZ_ATTACK',
                         fromId: selectedId,
                         toId: targetId,
-                      })
-                    }
+                      });
+                    }}
                   >
                     <Flame size={17} aria-hidden="true" /> Blitz
                   </button>

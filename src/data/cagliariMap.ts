@@ -32,10 +32,13 @@ export interface TerritoryDef {
 export interface SeaLink {
   from: string;
   to: string;
+  kind?: 'sea' | 'bridge';
   label: string;
   shortLabel?: string;
   labelX?: number;
   labelY?: number;
+  fromAnchor: [number, number];
+  toAnchor: [number, number];
   path: string;
 }
 
@@ -516,7 +519,7 @@ export const TERRITORIES: TerritoryDef[] = [
     name: 'Giorgino - Santa Gilla',
     shortName: 'Santa Gilla',
     zone: 'cagliari_est_nord',
-    neighbors: ['corte_sole', 'mulinu_becciu', 'san_michele', 'sant_avendrace', 'marina', 'poggio_pini', 'maddalena_spiaggia'],
+    neighbors: ['corte_sole', 'mulinu_becciu', 'san_michele', 'sant_avendrace', 'poggio_pini', 'maddalena_spiaggia'],
     polygon: [V.se_sw, V.v_sg_cx, V.v_sg_mb, V.v_sg_sm, V.sg_sw],
     cx: 192,
     cy: 284,
@@ -742,7 +745,7 @@ export const TERRITORIES: TerritoryDef[] = [
     name: 'Marina',
     shortName: 'Marina',
     zone: 'cagliari_centro',
-    neighbors: ['stampace', 'castello', 'villanova', 'bonaria_urpinu', 'giorgino_sg', 'maddalena_spiaggia'],
+    neighbors: ['stampace', 'castello', 'villanova', 'bonaria_urpinu', 'maddalena_spiaggia'],
     polygon: [V.m_sw, V.v_st_ma, V.v_st_ca, V.v_ca_vi, V.v_vi_bo, V.m_se],
     cx: 426,
     cy: 574,
@@ -762,46 +765,55 @@ export const ZONE_TERRITORIES: Record<ZoneId, string[]> = ZONES.reduce(
   {} as Record<ZoneId, string[]>,
 );
 
-// Bridges & Maritime Routes across Stagno di Santa Gilla and Golfo degli Angeli
+// Clean, non-overlapping Maritime & Bridge Routes across Stagno di Santa Gilla and Golfo degli Angeli
 export const SEA_LINKS: SeaLink[] = [
-  {
-    from: 'maddalena_spiaggia',
-    to: 'marina',
-    label: 'Ponte della Scafa / SS 195',
-    shortLabel: 'SS 195',
-    labelX: 302,
-    labelY: 604,
-    path: 'M 234 574 Q 302 606 364 582',
-  },
-  {
-    from: 'maddalena_spiaggia',
-    to: 'giorgino_sg',
-    label: 'Laguna Santa Gilla',
-    path: 'M 176 502 Q 162 424 176 348',
-  },
   {
     from: 'poggio_pini',
     to: 'giorgino_sg',
-    label: 'Strada Macchiareddu',
-    path: 'M 94 522 Q 78 422 132 344',
+    kind: 'sea',
+    label: 'Rotta Laguna Ovest (Poggio Pini ↔ Santa Gilla)',
+    shortLabel: 'Poggio↔S.Gilla',
+    labelX: 84,
+    labelY: 404,
+    fromAnchor: [82, 520],
+    toAnchor: [124, 344],
+    path: 'M 82 520 Q 34 424 124 344',
   },
   {
-    from: 'giorgino_sg',
+    from: 'maddalena_spiaggia',
+    to: 'giorgino_sg',
+    kind: 'sea',
+    label: 'Canale Santa Gilla (Maddalena ↔ Santa Gilla)',
+    shortLabel: 'Laguna',
+    labelX: 118,
+    labelY: 462,
+    fromAnchor: [154, 500],
+    toAnchor: [138, 354],
+    path: 'M 154 500 Q 108 442 138 354',
+  },
+  {
+    from: 'maddalena_spiaggia',
     to: 'marina',
-    label: 'Ponte della Scafa',
+    kind: 'bridge',
+    label: 'Ponte della Scafa / SS 195 (Maddalena ↔ Marina)',
     shortLabel: 'Ponte Scafa',
-    labelX: 264,
-    labelY: 564,
-    path: 'M 186 352 Q 248 518 368 574',
+    labelX: 306,
+    labelY: 644,
+    fromAnchor: [238, 586],
+    toAnchor: [376, 602],
+    path: 'M 238 586 Q 306 646 376 602',
   },
   {
     from: 'sant_elia_poetto',
     to: 'villasimius',
-    label: 'Rotta Golfo degli Angeli (Capo S. Elia ↔ Capo Carbonara)',
-    shortLabel: 'Rotta Golfo degli Angeli',
-    labelX: 1038,
-    labelY: 794,
-    path: 'M 774 754 Q 1045 824 1296 756',
+    kind: 'sea',
+    label: 'Rotta Golfo degli Angeli (S. Elia-Poetto ↔ Villasimius)',
+    shortLabel: 'S. Elia ↔ Villasimius',
+    labelX: 1044,
+    labelY: 800,
+    fromAnchor: [776, 756],
+    toAnchor: [1294, 758],
+    path: 'M 776 756 Q 1044 830 1294 758',
   },
 ];
 

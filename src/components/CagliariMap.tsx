@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Layers, Maximize2, Minus, Plus } from 'lucide-react';
 import {
   SEA_LINKS,
@@ -7,7 +7,7 @@ import {
   ZONE_BY_ID,
   polygonToPoints,
 } from '../data/cagliariMap';
-import { COLOR_BY_ID, type ClientGameView } from '../game/types';
+import { COLOR_BY_ID, type ClientGameView, type ReinforceEvent } from '../game/types';
 
 interface CagliariMapProps {
   game: ClientGameView;
@@ -28,6 +28,14 @@ interface Transform {
 const MIN_SCALE = 0.85;
 const MAX_SCALE = 3.2;
 
+const CONTINENT_PILLS: { x: number; y: number; text: string; width: number }[] = [
+  { x: 132, y: 822, text: 'CAPOTERRA (+2)', width: 134 },
+  { x: 338, y: 28, text: 'SESTU (+2)', width: 96 },
+  { x: 718, y: 40, text: 'QUARTUCCIU (+2)', width: 140 },
+  { x: 1072, y: 118, text: 'QUARTU (+4)', width: 112 },
+  { x: 1324, y: 326, text: 'VILLASIMIUS (+3)', width: 138 },
+];
+
 export const CagliariMap: React.FC<CagliariMapProps> = ({
   game,
   isMyTurn,
@@ -40,6 +48,18 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [transform, setTransform] = useState<Transform>({ x: 0, y: 0, scale: 1 });
   const [showZoneOverlay, setShowZoneOverlay] = useState(false);
+  const [activeReinforceFx, setActiveReinforceFx] = useState<ReinforceEvent | null>(null);
+
+  // Trigger unmistakable reinforcement ripple + floating "+N" badge whenever troops are placed
+  useEffect(() => {
+    const ev = game.lastReinforce;
+    if (!ev) return;
+    setActiveReinforceFx(ev);
+    const t = window.setTimeout(() => {
+      setActiveReinforceFx((cur) => (cur?.id === ev.id ? null : cur));
+    }, 2250);
+    return () => window.clearTimeout(t);
+  }, [game.lastReinforce?.id]);
 
   const pointers = useRef<Map<number, { x: number; y: number }>>(new Map());
   const gestureRef = useRef<{
@@ -206,6 +226,13 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
     return { x1: from.cx, y1: from.cy, x2: to.cx, y2: to.cy, conquered: c.conquered };
   }, [game.lastCombat, hasFocusTargets]);
 
+  const reinforceTargetTerr = activeReinforceFx
+    ? TERRITORY_BY_ID[activeReinforceFx.territoryId]
+    : null;
+  const reinforceColor = activeReinforceFx
+    ? COLOR_BY_ID[activeReinforceFx.playerColor]
+    : null;
+
   const handleTerritoryTap = (id: string) => {
     if (gestureRef.current.moved) return;
     onSelectTerritory(id);
@@ -226,7 +253,7 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
     >
       <svg
         className="cagliari-svg"
-        viewBox="24 24 1408 796"
+        viewBox="0 8 1448 840"
         preserveAspectRatio="xMidYMid meet"
         style={{
           transform: `translate3d(${transform.x}px, ${transform.y}px, 0) scale(${transform.scale})`,
@@ -268,127 +295,44 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
           >
             <path d="M 0 1 L 10 5 L 0 9 z" fill="#FF3B4E" />
           </marker>
-          <marker
-            id="sea-dot"
-            viewBox="0 0 8 8"
-            refX="4"
-            refY="4"
-            markerWidth="5"
-            markerHeight="5"
-          >
-            <circle cx="4" cy="4" r="3" fill="#D8EEFF" stroke="#112D47" strokeWidth="1" />
-          </marker>
         </defs>
 
-        <rect x="-250" y="-250" width="1950" height="1360" fill="url(#sea-grad)" />
+        {/* LAYER 1: SEA, LAGOON & COMPASS ROSE */}
+        <rect x="-250" y="-250" width="1980" height="1400" fill="url(#sea-grad)" />
 
-        <g opacity="0.16" fill="none" stroke="#9BD0F5" strokeWidth="1.2" aria-hidden="true">
+        <g opacity="0.15" fill="none" stroke="#9BD0F5" strokeWidth="1.2" aria-hidden="true">
           <path d="M 180 790 Q 380 700 540 720 T 940 755 T 1410 740" />
           <path d="M 160 825 Q 390 740 570 765 T 980 795 T 1430 780" />
-          <ellipse cx="148" cy="430" rx="88" ry="105" strokeDasharray="4 6" />
         </g>
 
         <path
-          d="M 45 270 Q 150 300 185 400 Q 208 470 258 530 Q 185 555 85 510 Q 35 440 45 270 Z"
+          d="M 28 280 Q 130 306 168 410 Q 186 472 232 528 Q 160 554 68 512 Q 20 442 28 280 Z"
           fill="url(#lagoon-grad)"
-          opacity="0.55"
+          opacity="0.58"
           aria-hidden="true"
         />
 
         <g aria-hidden="true">
-          <text x="415" y="724" className="sea-label" textAnchor="middle">
+          <text x="458" y="732" className="sea-label" textAnchor="middle">
             GOLFO DEGLI ANGELI
           </text>
-          <text x="112" y="425" className="sea-label sea-label-small" textAnchor="middle">
-            STAGNO DI
-          </text>
-          <text x="112" y="443" className="sea-label sea-label-small" textAnchor="middle">
-            SANTA GILLA
-          </text>
-          <text x="1030" y="726" className="sea-label sea-label-small" textAnchor="middle">
+          <text x="1034" y="718" className="sea-label sea-label-small" textAnchor="middle">
             MAR TIRRENO
           </text>
         </g>
 
-        {/* Continent / Municipality header labels around outer rim */}
-        <g className="continent-rim-labels" pointerEvents="none" aria-hidden="true">
-          <text x="142" y="482" textAnchor="middle" className="continent-tag">
-            CAPOTERRA (+2)
-          </text>
-          <text x="334" y="42" textAnchor="middle" className="continent-tag">
-            SESTU (+2)
-          </text>
-          <text x="720" y="52" textAnchor="middle" className="continent-tag">
-            QUARTUCCIU (+2)
-          </text>
-          <text x="1058" y="130" textAnchor="middle" className="continent-tag">
-            QUARTU (+4)
-          </text>
-          <text x="1312" y="340" textAnchor="middle" className="continent-tag">
-            VILLASIMIUS (+3)
-          </text>
-        </g>
-
-        <g transform="translate(310, 742)" opacity="0.46" aria-hidden="true">
-          <circle r="26" fill="none" stroke="#D9C8A9" strokeWidth="1" />
-          <path d="M 0 -32 L 5 -6 L 0 0 L -5 -6 Z" fill="#F5E9D3" />
-          <path d="M 0 32 L 5 6 L 0 0 L -5 6 Z" fill="#9BB6CE" />
-          <path d="M -28 0 L -6 -4 L 0 0 L -6 4 Z" fill="#9BB6CE" />
-          <path d="M 28 0 L 6 -4 L 0 0 L 6 4 Z" fill="#9BB6CE" />
-          <text y="-36" textAnchor="middle" fill="#F5E9D3" fontSize="11" fontWeight="700">
+        <g transform="translate(310, 754)" opacity="0.44" aria-hidden="true">
+          <circle r="24" fill="none" stroke="#D9C8A9" strokeWidth="1" />
+          <path d="M 0 -29 L 4.5 -5 L 0 0 L -4.5 -5 Z" fill="#F5E9D3" />
+          <path d="M 0 29 L 4.5 5 L 0 0 L -4.5 5 Z" fill="#9BB6CE" />
+          <path d="M -25 0 L -5 -3.5 L 0 0 L -5 3.5 Z" fill="#9BB6CE" />
+          <path d="M 25 0 L 5 -3.5 L 0 0 L 5 3.5 Z" fill="#9BB6CE" />
+          <text y="-33" textAnchor="middle" fill="#F5E9D3" fontSize="10.5" fontWeight="700">
             N
           </text>
         </g>
 
-        {/* Maritime routes & bridges */}
-        <g className="sea-links" pointerEvents="none">
-          {SEA_LINKS.map((link) => {
-            const isActive =
-              (selectedId === link.from && targetIds.has(link.to)) ||
-              (selectedId === link.to && targetIds.has(link.from));
-            return (
-              <g key={`${link.from}-${link.to}`}>
-                <path
-                  d={link.path}
-                  fill="none"
-                  stroke="#0B2238"
-                  strokeWidth={isActive ? 7.5 : 4.5}
-                  strokeLinecap="round"
-                  opacity={isActive ? 0.85 : 0.45}
-                />
-                <path
-                  d={link.path}
-                  fill="none"
-                  stroke={isActive ? '#FFE066' : '#CFE9FA'}
-                  strokeWidth={isActive ? 4.4 : 2.5}
-                  strokeDasharray="8 6"
-                  strokeLinecap="round"
-                  markerStart="url(#sea-dot)"
-                  markerEnd="url(#sea-dot)"
-                  opacity={isActive ? 1 : 0.88}
-                />
-                {link.shortLabel && link.labelX !== undefined && link.labelY !== undefined && (
-                  <g transform={`translate(${link.labelX}, ${link.labelY})`}>
-                    <text
-                      textAnchor="middle"
-                      className={`sea-link-halo ${isActive ? 'is-active' : ''}`}
-                    >
-                      ⚓ {link.shortLabel}
-                    </text>
-                    <text
-                      textAnchor="middle"
-                      className={`sea-link-label ${isActive ? 'is-active' : ''}`}
-                    >
-                      ⚓ {link.shortLabel}
-                    </text>
-                  </g>
-                )}
-              </g>
-            );
-          })}
-        </g>
-
-        {/* Territories */}
+        {/* LAYER 2: TERRITORY POLYGONS */}
         <g filter="url(#land-shadow)">
           {TERRITORIES.map((t) => {
             const state = game.territories[t.id];
@@ -399,13 +343,13 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
             const isTarget = targetIds.has(t.id);
             const isChosenTarget = targetId === t.id;
             const isSelectable = selectableIds.has(t.id);
+            const isJustReinforced = activeReinforceFx?.territoryId === t.id;
 
-            // Focus-dim non-relevant territories when choosing a target or reinforcing
-            let dimOpacity = 0.92;
+            let dimOpacity = 0.93;
             if (hasFocusTargets) {
               dimOpacity = isSelected || isTarget ? 1 : 0.36;
             } else if (isMyTurn && game.phase === 'REINFORCE') {
-              dimOpacity = isSelectable ? 1 : 0.48;
+              dimOpacity = isSelectable ? 1 : 0.5;
             } else if (isMyTurn && (game.phase === 'ATTACK' || game.phase === 'FORTIFY')) {
               dimOpacity = isSelectable ? 0.98 : 0.65;
             }
@@ -416,32 +360,38 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
                 ? ownerColor.fill
                 : '#7F8C8D';
 
-            const strokeColor = isSelected
-              ? '#FFFFFF'
-              : isChosenTarget
-                ? '#FF3B4E'
-                : isTarget
-                  ? '#FFFFFF'
-                  : isMyTurn && isSelectable && !hasFocusTargets
-                    ? '#FFF7D6'
-                    : showZoneOverlay
-                      ? zone.stroke
-                      : '#F6F1E7';
+            const strokeColor = isJustReinforced
+              ? '#FFE066'
+              : isSelected
+                ? '#FFFFFF'
+                : isChosenTarget
+                  ? '#FF3B4E'
+                  : isTarget
+                    ? '#FFFFFF'
+                    : isMyTurn && isSelectable && !hasFocusTargets
+                      ? '#FFF7D6'
+                      : showZoneOverlay
+                        ? zone.stroke
+                        : '#F6F1E7';
 
-            const strokeWidth = isSelected
-              ? 4.6
-              : isChosenTarget
+            const strokeWidth = isJustReinforced
+              ? 5.2
+              : isSelected
                 ? 4.6
-                : isTarget
-                  ? 3.4
-                  : isMyTurn && isSelectable && !hasFocusTargets
-                    ? 2.8
-                    : 1.6;
+                : isChosenTarget
+                  ? 4.6
+                  : isTarget
+                    ? 3.4
+                    : isMyTurn && isSelectable && !hasFocusTargets
+                      ? 2.8
+                      : 1.6;
 
             return (
               <g
                 key={t.id}
-                className={`territory-group ${isSelectable || isTarget ? 'is-interactive' : ''} ${isSelected ? 'is-selected' : ''} ${isTarget ? 'is-target' : ''}`}
+                className={`territory-group ${isSelectable || isTarget ? 'is-interactive' : ''} ${
+                  isSelected ? 'is-selected' : ''
+                } ${isTarget ? 'is-target' : ''} ${isJustReinforced ? 'is-reinforced' : ''}`}
                 onClick={() => handleTerritoryTap(t.id)}
                 role="button"
                 tabIndex={0}
@@ -486,7 +436,53 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
           })}
         </g>
 
-        {/* Planned attack/fortify directional arrows */}
+        {/* LAYER 3: MARITIME ROUTES & BRIDGES (RENDERED ABOVE POLYGONS SO NEVER COVERED!) */}
+        <g className="sea-links" pointerEvents="none">
+          {SEA_LINKS.map((link) => {
+            const isActive =
+              (selectedId === link.from && targetIds.has(link.to)) ||
+              (selectedId === link.to && targetIds.has(link.from));
+            const isBridge = link.kind === 'bridge';
+            const strokeMain = isActive ? '#FFE066' : isBridge ? '#FCD34D' : '#67E8F9';
+            return (
+              <g key={`${link.from}-${link.to}`}>
+                {/* Dark high-contrast navy casing */}
+                <path
+                  d={link.path}
+                  fill="none"
+                  stroke="#061728"
+                  strokeWidth={isActive ? 9.5 : 7}
+                  strokeLinecap="round"
+                  opacity={0.92}
+                />
+                {/* Animated dashed maritime/bridge lane */}
+                <path
+                  d={link.path}
+                  fill="none"
+                  stroke={strokeMain}
+                  strokeWidth={isActive ? 4.8 : 3.4}
+                  strokeDasharray={isBridge ? '11 5' : '9 7'}
+                  strokeLinecap="round"
+                  className={`sea-route-dash ${isActive ? 'is-active' : ''}`}
+                />
+                {/* Glowing harbor / bridgehead anchor pins on both connected coasts */}
+                {[link.fromAnchor, link.toAnchor].map(([ax, ay], idx) => (
+                  <g key={idx} transform={`translate(${ax}, ${ay})`}>
+                    <circle
+                      r={isActive ? 8.5 : 6.8}
+                      fill="#061728"
+                      stroke={strokeMain}
+                      strokeWidth="2.4"
+                    />
+                    <circle r={isActive ? 3.2 : 2.6} fill="#FFFFFF" />
+                  </g>
+                ))}
+              </g>
+            );
+          })}
+        </g>
+
+        {/* LAYER 4: PLANNED ATTACK/FORTIFY ARROWS & LAST BATTLE ARROW */}
         {plannedArrows.map((arrow) => (
           <line
             key={arrow.id}
@@ -495,15 +491,14 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
             x2={arrow.x2}
             y2={arrow.y2}
             stroke={arrow.isActiveTarget ? '#FF3B4E' : '#FFFFFF'}
-            strokeWidth={arrow.isActiveTarget ? 4.4 : 2.8}
+            strokeWidth={arrow.isActiveTarget ? 4.6 : 3}
             strokeDasharray={arrow.isActiveTarget ? undefined : '7 5'}
             markerEnd={arrow.isActiveTarget ? 'url(#attack-arrow-red)' : 'url(#attack-arrow)'}
             pointerEvents="none"
-            opacity={arrow.isActiveTarget ? 1 : 0.85}
+            opacity={arrow.isActiveTarget ? 1 : 0.88}
           />
         ))}
 
-        {/* Last battle arrow */}
         {lastCombatArrow && (
           <line
             x1={lastCombatArrow.x1}
@@ -511,15 +506,15 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
             x2={lastCombatArrow.x2}
             y2={lastCombatArrow.y2}
             stroke={lastCombatArrow.conquered ? '#FFE066' : '#FFADAD'}
-            strokeWidth="3.2"
+            strokeWidth="3.4"
             strokeDasharray="6 4"
             markerEnd="url(#attack-arrow)"
             pointerEvents="none"
-            opacity="0.9"
+            opacity="0.92"
           />
         )}
 
-        {/* Army Tokens, Labels & High-Contrast Target Badges */}
+        {/* LAYER 5: ARMY TOKENS & ACTION MARKERS */}
         <g pointerEvents="none">
           {TERRITORIES.map((t) => {
             const state = game.territories[t.id];
@@ -528,26 +523,29 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
             const isTarget = targetIds.has(t.id);
             const isChosenTarget = targetId === t.id;
             const isSelectable = selectableIds.has(t.id);
+            const isJustReinforced = activeReinforceFx?.territoryId === t.id;
             const dimmed = hasFocusTargets && !isSelected && !isTarget;
 
             return (
               <g
-                key={`label-${t.id}`}
+                key={`token-${t.id}`}
                 transform={`translate(${t.cx}, ${t.cy})`}
                 opacity={dimmed ? 0.55 : 1}
               >
                 <circle
-                  r={isSelected || isChosenTarget ? 18.5 : 16}
+                  r={isJustReinforced ? 20 : isSelected || isChosenTarget ? 18.5 : 16}
                   cy="-5"
                   fill={ownerColor?.dark ?? '#222'}
                   stroke={
-                    isChosenTarget
-                      ? '#FF3B4E'
-                      : isSelected || isTarget
-                        ? '#FFFFFF'
-                        : '#F8F4EC'
+                    isJustReinforced
+                      ? '#FFE066'
+                      : isChosenTarget
+                        ? '#FF3B4E'
+                        : isSelected || isTarget
+                          ? '#FFFFFF'
+                          : '#F8F4EC'
                   }
-                  strokeWidth={isSelected || isChosenTarget ? 3.5 : 2.2}
+                  strokeWidth={isJustReinforced || isSelected || isChosenTarget ? 3.6 : 2.2}
                 />
                 <text
                   y="-4.5"
@@ -558,7 +556,7 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
                   {state?.armies ?? 0}
                 </text>
 
-                {/* Crisp floating action marker on attackable/fortifiable targets */}
+                {/* Action marker on attackable/fortifiable targets */}
                 {isTarget && (
                   <g transform="translate(16, -19)">
                     <circle
@@ -580,7 +578,7 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
                   </g>
                 )}
 
-                {/* Subtle "+" marker during reinforce on owned territories */}
+                {/* "+" marker during reinforce on owned territories */}
                 {!hasFocusTargets && isMyTurn && game.phase === 'REINFORCE' && isSelectable && (
                   <g transform="translate(15, -18)">
                     <circle r="9" fill="#1E8254" stroke="#FFFFFF" strokeWidth="1.8" />
@@ -596,17 +594,144 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
                     </text>
                   </g>
                 )}
+              </g>
+            );
+          })}
+        </g>
 
-                <text y="23" textAnchor="middle" className="territory-name-halo">
+        {/* LAYER 6: TERRITORY NAME LABELS (STRICTLY ABOVE ALL POLYGONS & TOKENS SO NEVER COVERED!) */}
+        <g pointerEvents="none">
+          {TERRITORIES.map((t) => {
+            const isSelected = selectedId === t.id;
+            const isTarget = targetIds.has(t.id);
+            const dimmed = hasFocusTargets && !isSelected && !isTarget;
+            return (
+              <g
+                key={`name-${t.id}`}
+                transform={`translate(${t.cx}, ${t.cy + 23})`}
+                opacity={dimmed ? 0.62 : 1}
+              >
+                <text textAnchor="middle" className="territory-name-halo">
                   {t.shortName}
                 </text>
-                <text y="23" textAnchor="middle" className="territory-name-text">
+                <text textAnchor="middle" className="territory-name-text">
                   {t.shortName}
                 </text>
               </g>
             );
           })}
         </g>
+
+        {/* LAYER 7: HIGH-CONTRAST MARITIME ROUTE PILL LABELS (ALWAYS VISIBLE ABOVE MAP!) */}
+        <g className="sea-link-pills" pointerEvents="none">
+          {SEA_LINKS.map((link) => {
+            if (!link.shortLabel || link.labelX === undefined || link.labelY === undefined) {
+              return null;
+            }
+            const isActive =
+              (selectedId === link.from && targetIds.has(link.to)) ||
+              (selectedId === link.to && targetIds.has(link.from));
+            const icon = link.kind === 'bridge' ? '🌉' : '⚓';
+            const fullText = `${icon} ${link.shortLabel}`;
+            const pillW = Math.max(76, fullText.length * 7.2 + 16);
+            return (
+              <g
+                key={`pill-${link.from}-${link.to}`}
+                transform={`translate(${link.labelX}, ${link.labelY})`}
+              >
+                <rect
+                  x={-pillW / 2}
+                  y={-12}
+                  width={pillW}
+                  height={22}
+                  rx={11}
+                  fill={isActive ? '#3A2800' : 'rgba(6, 23, 40, 0.94)'}
+                  stroke={isActive ? '#FFE066' : link.kind === 'bridge' ? '#FCD34D' : '#67E8F9'}
+                  strokeWidth={isActive ? 2.2 : 1.5}
+                />
+                <text
+                  y={0}
+                  textAnchor="middle"
+                  dominantBaseline="central"
+                  className={`sea-link-pill-text ${isActive ? 'is-active' : ''}`}
+                >
+                  {fullText}
+                </text>
+              </g>
+            );
+          })}
+        </g>
+
+        {/* LAYER 8: CONTINENT HEADER PILLS (ALWAYS VISIBLE ABOVE ALL POLYGONS!) */}
+        <g className="continent-rim-labels" pointerEvents="none" aria-hidden="true">
+          {CONTINENT_PILLS.map((c) => (
+            <g key={c.text} transform={`translate(${c.x}, ${c.y})`}>
+              <rect
+                x={-c.width / 2}
+                y={-11}
+                width={c.width}
+                height={22}
+                rx={11}
+                fill="rgba(8, 25, 44, 0.88)"
+                stroke="rgba(255, 231, 173, 0.55)"
+                strokeWidth="1.2"
+              />
+              <text
+                y={0.5}
+                textAnchor="middle"
+                dominantBaseline="central"
+                className="continent-tag"
+              >
+                {c.text}
+              </text>
+            </g>
+          ))}
+        </g>
+
+        {/* LAYER 9: LIVE REINFORCEMENT PLACEMENT ANIMATION (RIPPLE RINGS + FLOATING +N BADGE) */}
+        {activeReinforceFx && reinforceTargetTerr && reinforceColor && (
+          <g
+            key={`rfx-${activeReinforceFx.id}`}
+            transform={`translate(${reinforceTargetTerr.cx}, ${reinforceTargetTerr.cy - 5})`}
+            pointerEvents="none"
+            className="reinforce-fx-group"
+          >
+            <circle
+              r="20"
+              fill="none"
+              stroke="#FFE066"
+              strokeWidth="5"
+              className="reinforce-ripple-ring"
+            />
+            <circle
+              r="20"
+              fill="none"
+              stroke={reinforceColor.fill}
+              strokeWidth="4"
+              className="reinforce-ripple-ring ring-delayed"
+            />
+            <g className="reinforce-float-badge">
+              <rect
+                x="-34"
+                y="-44"
+                width="68"
+                height="26"
+                rx="13"
+                fill={reinforceColor.dark}
+                stroke="#FFE066"
+                strokeWidth="2.4"
+              />
+              <text
+                y="-30.5"
+                textAnchor="middle"
+                dominantBaseline="central"
+                className="reinforce-float-text"
+              >
+                +{activeReinforceFx.amount} 🛡️
+              </text>
+            </g>
+          </g>
+        )}
       </svg>
 
       {/* Floating Map Controls */}
@@ -615,7 +740,11 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
           type="button"
           className={`map-ctrl-btn ${showZoneOverlay ? 'active' : ''}`}
           onClick={() => setShowZoneOverlay((v) => !v)}
-          aria-label={showZoneOverlay ? 'Mostra colori giocatori' : 'Evidenzia i 7 continenti della Città Metropolitana'}
+          aria-label={
+            showZoneOverlay
+              ? 'Mostra colori giocatori'
+              : 'Evidenzia i 7 continenti della Città Metropolitana'
+          }
           title="Vista Zone"
         >
           <Layers size={18} aria-hidden="true" />
