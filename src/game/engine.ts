@@ -372,6 +372,8 @@ export function createInitialGameState(
       lastReinforce: null,
       winnerId: null,
       winReason: null,
+      startedAt: Date.now(),
+      endedAt: null,
       log: [],
       nextEventId: 1,
     };
@@ -417,9 +419,10 @@ export function createInitialGameState(
   }
   const firstPlayer = players[0];
   const initialReinf = calculateReinforcements({ territories }, firstPlayer.id).total;
+  const startedAt = Date.now();
 
   return {
-    id: `game_${Date.now()}`,
+    id: `game_${startedAt}`,
     mode,
     turnNumber: 1,
     currentPlayerIndex: 0,
@@ -437,12 +440,14 @@ export function createInitialGameState(
     lastReinforce: null,
     winnerId: null,
     winReason: null,
+    startedAt,
+    endedAt: null,
     log: [
       {
         id: 1,
         text: `La battaglia per Cagliari è iniziata! Tocca a ${firstPlayer.name} (+${initialReinf} armate).`,
         tone: 'system',
-        timestamp: Date.now(),
+        timestamp: startedAt,
       },
     ],
     nextEventId: 2,
@@ -573,6 +578,7 @@ function checkAnyVictory(state: GameState): void {
       state.winnerId = p.id;
       state.winReason = reason;
       state.phase = 'GAME_OVER';
+      state.endedAt = Date.now();
       state.pendingConquest = null;
       state.midTurnReinforce = false;
       addLog(state, `🏆 ${p.name} vince la partita! ${reason}`, 'victory');
@@ -1027,6 +1033,8 @@ export function sanitizeStateForPlayer(state: GameState, viewerPlayerId: string 
     lastReinforce: state.lastReinforce,
     winnerId: state.winnerId,
     winReason: state.winReason,
+    startedAt: state.startedAt,
+    endedAt: state.endedAt,
     log: state.log,
     nextEventId: state.nextEventId,
     deckCount: state.deck.length,
@@ -1048,6 +1056,18 @@ export function sanitizeStateForPlayer(state: GameState, viewerPlayerId: string 
       };
     }),
   };
+}
+
+export function formatMatchDuration(elapsedMs: number): string {
+  const totalSec = Math.max(0, Math.floor(elapsedMs / 1000));
+  const hours = Math.floor(totalSec / 3600);
+  const mins = Math.floor((totalSec % 3600) / 60);
+  const secs = totalSec % 60;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  if (hours > 0) {
+    return `${hours}:${pad(mins)}:${pad(secs)}`;
+  }
+  return `${pad(mins)}:${pad(secs)}`;
 }
 
 // Fast tactical Bot AI (works for native Bots AND Host-enabled Bot Takeover for offline players)

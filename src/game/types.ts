@@ -164,6 +164,8 @@ export interface GameState {
   lastReinforce: ReinforceEvent | null;
   winnerId: string | null;
   winReason: string | null;
+  startedAt: number;
+  endedAt: number | null;
   log: LogEntry[];
   nextEventId: number;
 }

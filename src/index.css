@@ -883,10 +883,31 @@ input:focus-visible,
 .turn-phase-line {
   display: flex;
   align-items: center;
-  gap: 0.35rem;
+  flex-wrap: nowrap;
+  gap: 0.3rem;
+  min-inline-size: 0;
   font-size: 0.72rem;
   font-weight: 600;
   color: var(--ink-muted);
+  white-space: nowrap;
+}
+
+.match-timer-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.05rem 0.38rem;
+  border-radius: 999px;
+  background: var(--limestone-warm);
+  border: 1px solid var(--border-soft);
+  color: var(--sea-deep);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.67rem;
+  font-weight: 800;
+  line-height: 1.25;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .card-earned-pill {
@@ -2691,6 +2712,56 @@ dialog.app-modal::backdrop {
   border-radius: 999px;
 }
 
+.victory-duration-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.2rem 0.68rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px solid var(--border-soft);
+  color: var(--sea-deep);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.76rem;
+  font-weight: 800;
+}
+
+.info-duration-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.55rem 0.75rem;
+  border-radius: var(--radius-sm);
+  background: var(--limestone-warm);
+  border: 1px solid var(--border-soft);
+  color: var(--sea-deep);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.info-duration-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38rem;
+}
+
+.info-duration-value {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: var(--cagliari-blue);
+}
+
+.info-duration-turn {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+
 .victory-reason-text {
   margin: 0.15rem 0 0;
   font-size: 0.88rem;
@@ -2833,7 +2904,26 @@ dialog.app-modal::backdrop {
   }
 
   .turn-phase-line {
-    font-size: 0.68rem;
+    font-size: 0.66rem;
+    gap: 0.22rem;
+    overflow: hidden;
+  }
+
+  .match-timer-pill {
+    font-size: 0.62rem;
+    padding: 0.03rem 0.28rem;
+    gap: 0.14rem;
+  }
+
+  .card-earned-pill {
+    font-size: 0.6rem;
+    padding: 0.03rem 0.28rem;
+    gap: 0.12rem;
+    flex-shrink: 0;
+  }
+
+  .card-earned-word {
+    display: none;
   }
 
   .topbar-actions {

@@ -4,6 +4,7 @@ import {
   Award,
   Bot,
   Check,
+  Clock,
   Copy,
   Play,
   ScrollText,
@@ -534,6 +535,7 @@ interface VictoryModalProps {
   onClose: () => void;
   game: ClientGameView;
   myPlayerId: string;
+  durationLabel?: string;
   canRestart: boolean;
   onRestart: () => void;
   onLeave: () => void;
@@ -544,6 +546,7 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
   onClose,
   game,
   myPlayerId,
+  durationLabel,
   canRestart,
   onRestart,
   onLeave,
@@ -569,6 +572,11 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
             {isMeWinner ? `Vittoria, ${winner.name}!` : `${winner.name} ha vinto!`}
           </h2>
           <span className="victory-color-tag">{winnerColor.name}</span>
+          {durationLabel && (
+            <span className="victory-duration-pill">
+              <Clock size={13} aria-hidden="true" /> Durata: {durationLabel} · Turno {game.turnNumber}
+            </span>
+          )}
           <p className="victory-reason-text">{game.winReason}</p>
           {winnerMission && (
             <div className="victory-mission-reveal">
@@ -691,6 +699,7 @@ interface LogAndPlayersModalProps {
   onClose: () => void;
   game: ClientGameView;
   roomCode: string;
+  durationLabel?: string;
   isOnline: boolean;
   isHost: boolean;
   myPlayerId: string;
@@ -703,6 +712,7 @@ export const RoomInfoModal: React.FC<LogAndPlayersModalProps> = ({
   onClose,
   game,
   roomCode,
+  durationLabel,
   isOnline,
   isHost,
   myPlayerId,
@@ -740,6 +750,19 @@ export const RoomInfoModal: React.FC<LogAndPlayersModalProps> = ({
             {copied ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
             {copied ? 'Copiato!' : 'Copia Link'}
           </button>
+        </div>
+      )}
+
+      {durationLabel && (
+        <div className="info-duration-bar">
+          <span className="info-duration-left">
+            <Clock size={15} aria-hidden="true" />
+            <span>Durata partita</span>
+            <strong className="info-duration-value">{durationLabel}</strong>
+          </span>
+          <span className="info-duration-turn">
+            {game.phase === 'GAME_OVER' ? 'Terminata' : `Turno ${game.turnNumber}`}
+          </span>
         </div>
       )}
 

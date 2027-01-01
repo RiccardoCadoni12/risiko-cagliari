@@ -9,6 +9,7 @@ import {
   computeBotAction,
   createInitialGameState,
   evaluateCardTris,
+  formatMatchDuration,
   getPlayerTerritories,
   hasMandatoryTris,
   sanitizeStateForPlayer,
@@ -563,5 +564,48 @@ describe('Risiko Grande Cagliari Engine', () => {
     expect(atkRes.state.lastCombat?.fromArmiesBefore).toBe(5);
     expect(atkRes.state.lastCombat?.toArmiesBefore).toBe(2);
     expect(atkRes.state.log.length).toBeLessThanOrEqual(20);
+  });
+
+  it('tracks match duration timestamps, freezes endedAt on GAME_OVER, and formats MM:SS / H:MM:SS', () => {
+    const state = createInitialGameState(SAMPLE_4_PLAYERS, 'domination', () => 0.42);
+    expect(state.startedAt).toBeGreaterThan(0);
+    expect(state.endedAt).toBeNull();
+
+    const sanitizedBefore = sanitizeStateForPlayer(state, 'p2');
+    expect(sanitizedBefore.startedAt).toBe(state.startedAt);
+    expect(sanitizedBefore.endedAt).toBeNull();
+
+    // Format helper edge cases
+    expect(formatMatchDuration(-5000)).toBe('00:00');
+    expect(formatMatchDuration(0)).toBe('00:00');
+    expect(formatMatchDuration(245_000)).toBe('04:05');
+    expect(formatMatchDuration(3_723_000)).toBe('1:02:03');
+
+    // Trigger GAME_OVER and confirm endedAt locks >= startedAt
+    const active = state.players[state.currentPlayerIndex];
+    const other = state.players[(state.currentPlayerIndex + 1) % state.players.length];
+    for (const tid of Object.keys(state.territories)) {
+      state.territories[tid] = { ownerId: active.id, armies: 3 };
+    }
+    state.territories.castello = { ownerId: active.id, armies: 6 };
+    state.territories.marina = { ownerId: other.id, armies: 1 };
+    state.phase = 'ATTACK';
+    state.reinforcementsLeft = 0;
+
+    let rollIdx = 0;
+    const riggedRng = () => (rollIdx++ < 3 ? 0.99 : 0.01);
+    const res = applyAction(
+      state,
+      active.id,
+      { type: 'ATTACK', fromId: 'castello', toId: 'marina', diceCount: 3 },
+      riggedRng,
+    );
+    expect(res.error).toBeUndefined();
+    expect(res.state.phase).toBe('GAME_OVER');
+    expect(res.state.endedAt).not.toBeNull();
+    expect(res.state.endedAt!).toBeGreaterThanOrEqual(res.state.startedAt);
+
+    const sanitizedAfter = sanitizeStateForPlayer(res.state, other.id);
+    expect(sanitizedAfter.endedAt).toBe(res.state.endedAt);
   });
 });

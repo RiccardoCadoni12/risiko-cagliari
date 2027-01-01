@@ -4,6 +4,7 @@ import {
   Award,
   Bot,
   Check,
+  Clock,
   Dices,
   Flame,
   Info,
@@ -25,6 +26,7 @@ import {
 import { TERRITORY_BY_ID, ZONE_BY_ID } from '../data/cagliariMap';
 import {
   areConnectedOwned,
+  formatMatchDuration,
   getPlayerTerritories,
   hasMandatoryTris,
   isAiControlled,
@@ -89,6 +91,22 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
   const [showCombatToast, setShowCombatToast] = useState(false);
   const [settledCombatId, setSettledCombatId] = useState<number | null>(() =>
     snapshot.restoredFromReload ? (game.lastCombat?.id ?? null) : null,
+  );
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+
+  // Live 1-second match duration ticker (stops automatically once game ends)
+  useEffect(() => {
+    if (game.endedAt) {
+      setNowMs(game.endedAt);
+      return;
+    }
+    setNowMs(Date.now());
+    const id = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [game.id, game.endedAt]);
+
+  const matchDurationLabel = formatMatchDuration(
+    Math.max(0, (game.endedAt ?? nowMs) - (game.startedAt || nowMs)),
   );
 
   const seenGameId = useRef<string>(game.id);
@@ -689,9 +707,17 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
               </div>
               <div className="turn-phase-line">
                 <span>Turno {game.turnNumber}</span>
-                {game.conqueredThisTurn && game.phase !== 'GAME_OVER' && (
+                <span
+                  className="match-timer-pill"
+                  title="Durata della partita"
+                  aria-label={`Durata partita ${matchDurationLabel}`}
+                >
+                  <Clock size={11} aria-hidden="true" />
+                  {matchDurationLabel}
+                </span>
+                {game.conqueredThisTurn && displayedGame.phase !== 'GAME_OVER' && (
                   <span className="card-earned-pill" title="Conquista effettuata: pescherai 1 carta a fine turno">
-                    🃏 Carta +1
+                    🃏 <span className="card-earned-word">Carta </span>+1
                   </span>
                 )}
               </div>
@@ -1405,6 +1431,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
         onClose={() => setOpenModal('none')}
         game={game}
         roomCode={snapshot.room?.roomCode || 'LOCALE'}
+        durationLabel={matchDurationLabel}
         isOnline={snapshot.kind !== 'local'}
         isHost={isHost}
         myPlayerId={snapshot.myPlayerId}
@@ -1419,6 +1446,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
         onClose={() => setOpenModal('none')}
         game={game}
         myPlayerId={snapshot.myPlayerId}
+        durationLabel={matchDurationLabel}
         canRestart={snapshot.kind !== 'online-client'}
         onRestart={() => manager.restartGame()}
         onLeave={() => {
