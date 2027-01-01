@@ -78,6 +78,9 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
     'none' | 'briefing' | 'cards' | 'mission' | 'zones' | 'info' | 'victory'
   >(() => (snapshot.restoredFromReload ? 'none' : 'briefing'));
   const [showCombatToast, setShowCombatToast] = useState(false);
+  const [settledCombatId, setSettledCombatId] = useState<number | null>(() =>
+    snapshot.restoredFromReload ? (game.lastCombat?.id ?? null) : null,
+  );
 
   const seenGameId = useRef<string>(game.id);
   const seenCardIds = useRef<Set<string> | null>(null);
@@ -89,6 +92,15 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
     snapshot.restoredFromReload ? (game.lastCombat?.id ?? null) : null,
   );
   const attackCooldownTimer = useRef<number | null>(null);
+
+  // Synchronous (0-frame flicker) check: while a new combat's dice are still tumbling,
+  // hold the map, player totals, conquest dock, and victory modal at pre-combat values!
+  const isDiceRolling = Boolean(
+    game.lastCombat &&
+      game.lastCombat.id !== settledCombatId &&
+      typeof game.lastCombat.fromArmiesBefore === 'number' &&
+      typeof game.lastCombat.toArmiesBefore === 'number',
+  );
 
   // Unlock iOS/Android Web Audio on first user interaction anywhere in the game board
   useEffect(() => {
@@ -132,6 +144,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
       announcedVictoryGameId.current = null;
       seenReinforceId.current = null;
       seenCombatId.current = null;
+      setSettledCombatId(null);
       setCardToast(null);
       setReinforceToast(null);
       setShowCombatToast(false);
@@ -139,9 +152,9 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
     }
   }, [game.id]);
 
-  // Immediately celebrate victory on ALL phones as soon as someone completes their objective!
+  // Celebrate victory on ALL phones right after the winning dice land (never spoiling mid-roll!)
   useEffect(() => {
-    if (game.phase !== 'GAME_OVER' || !game.winnerId) return;
+    if (game.phase !== 'GAME_OVER' || !game.winnerId || isDiceRolling) return;
     if (announcedVictoryGameId.current === game.id) return;
     announcedVictoryGameId.current = game.id;
     setShowCombatToast(false);
@@ -153,7 +166,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
         // ignore
       }
     }
-  }, [game.phase, game.winnerId, game.id]);
+  }, [game.phase, game.winnerId, game.id, isDiceRolling]);
 
   const currentPlayer = game.players[game.currentPlayerIndex];
   const isMyTurn =
@@ -257,9 +270,40 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
     if (!ev || ev.id === seenCombatId.current) return;
     seenCombatId.current = ev.id;
     setShowCombatToast(true);
-    const t = window.setTimeout(() => setShowCombatToast(false), 12_000);
-    return () => window.clearTimeout(t);
+    const hideTimer = window.setTimeout(() => setShowCombatToast(false), 12_000);
+    // Safety fallback so map numbers can never remain frozen if banner was unmounted/hidden
+    const maxRollMs = ev.blitzRolls && ev.blitzRolls > 1 ? 2100 : 1700;
+    const settleFallback = window.setTimeout(() => {
+      setSettledCombatId((prev) => (prev === ev.id ? prev : ev.id));
+    }, maxRollMs);
+    return () => {
+      window.clearTimeout(hideTimer);
+      window.clearTimeout(settleFallback);
+    };
   }, [game.lastCombat?.id]);
+
+  // Synchronized visual game view: holds pre-combat army numbers & territory ownership
+  // until the EXACT millisecond the dice finish rolling!
+  const displayedGame = useMemo<ClientGameView>(() => {
+    if (!isDiceRolling || !game.lastCombat) return game;
+    const c = game.lastCombat;
+    return {
+      ...game,
+      phase: game.phase === 'GAME_OVER' ? 'ATTACK' : game.phase,
+      pendingConquest: null,
+      territories: {
+        ...game.territories,
+        [c.fromId]: {
+          ownerId: c.attackerId,
+          armies: c.fromArmiesBefore,
+        },
+        [c.toId]: {
+          ownerId: c.defenderId,
+          armies: c.toArmiesBefore,
+        },
+      },
+    };
+  }, [game, isDiceRolling]);
 
   // Sync slider defaults for pending conquest or fortify
   useEffect(() => {
@@ -275,13 +319,13 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
     }
   }, [game.phase, selectedId, targetId, game.territories]);
 
-  // Compact player stats for the always-visible Players Strip
+  // Compact player stats for the always-visible Players Strip (synced with dice!)
   const playerStats = useMemo(() => {
     const counts = new Map<string, { territories: number; armies: number }>();
-    for (const p of game.players) {
+    for (const p of displayedGame.players) {
       counts.set(p.id, { territories: 0, armies: 0 });
     }
-    for (const st of Object.values(game.territories)) {
+    for (const st of Object.values(displayedGame.territories)) {
       const entry = counts.get(st.ownerId);
       if (entry) {
         entry.territories += 1;
@@ -289,7 +333,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
       }
     }
     return counts;
-  }, [game.players, game.territories]);
+  }, [displayedGame.players, displayedGame.territories]);
 
   // Compute map highlights
   const { selectableIds, targetIds } = useMemo(() => {
@@ -344,16 +388,16 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
     return { selectableIds: selectable, targetIds: targets };
   }, [game, isMyTurn, selectedId, snapshot.myPlayerId]);
 
-  // Clear stale attack selection automatically if attacker drops to 1 army or target is conquered
+  // Clear stale attack selection automatically after dice settle if attacker drops to 1 army or target is conquered
   useEffect(() => {
-    if (!isMyTurn || game.phase !== 'ATTACK' || game.pendingConquest) return;
+    if (isDiceRolling || !isMyTurn || game.phase !== 'ATTACK' || game.pendingConquest) return;
     if (selectedId && !selectableIds.has(selectedId)) {
       setSelectedId(null);
       setTargetId(null);
     } else if (targetId && game.territories[targetId]?.ownerId === snapshot.myPlayerId) {
       setTargetId(null);
     }
-  }, [isMyTurn, game.phase, game.pendingConquest, game.territories, selectedId, targetId, selectableIds, snapshot.myPlayerId]);
+  }, [isDiceRolling, isMyTurn, game.phase, game.pendingConquest, game.territories, selectedId, targetId, selectableIds, snapshot.myPlayerId]);
 
   // Keep screen awake on iOS/Android during active match (especially useful for Host on LAN)
   useEffect(() => {
@@ -667,27 +711,30 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
           {game.players.map((p, idx) => {
             const st = playerStats.get(p.id) ?? { territories: 0, armies: 0 };
             const col = COLOR_BY_ID[p.color];
-            const isTurn = idx === game.currentPlayerIndex && game.phase !== 'GAME_OVER';
-            const isOffline = snapshot.kind !== 'local' && !p.isBot && !p.connected && !p.eliminated;
+            const showEliminated =
+              p.eliminated && !(isDiceRolling && game.lastCombat?.defenderId === p.id);
+            const isTurn = idx === game.currentPlayerIndex && displayedGame.phase !== 'GAME_OVER';
+            const isOffline =
+              snapshot.kind !== 'local' && !p.isBot && !p.connected && !showEliminated;
             return (
               <button
                 key={p.id}
                 type="button"
-                className={`player-pill ${isTurn ? 'is-active' : ''} ${p.eliminated ? 'is-out' : ''} ${isOffline ? 'is-offline' : ''}`}
+                className={`player-pill ${isTurn ? 'is-active' : ''} ${showEliminated ? 'is-out' : ''} ${isOffline ? 'is-offline' : ''}`}
                 style={{ '--p-col': col.fill } as React.CSSProperties}
                 onClick={() => setOpenModal('info')}
-                aria-label={`${p.name}: ${p.eliminated ? 'eliminato' : `${st.territories} territori, ${st.armies} armate`}`}
+                aria-label={`${p.name}: ${showEliminated ? 'eliminato' : `${st.territories} territori, ${st.armies} armate`}`}
               >
                 <span className="player-pill-dot" aria-hidden="true" />
                 <span className="player-pill-name">{p.name}</span>
-                {p.eliminated ? (
+                {showEliminated ? (
                   <span className="player-pill-stat">OUT</span>
                 ) : (
                   <span className="player-pill-stat">
                     {st.territories}·{st.armies}
                   </span>
                 )}
-                {(p.isBot || p.botTakeover) && !p.eliminated && (
+                {(p.isBot || p.botTakeover) && !showEliminated && (
                   <Bot size={11} className="player-pill-ico" aria-hidden="true" />
                 )}
                 {isOffline && (
@@ -699,7 +746,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
         </div>
 
         {/* 3-Step Visual Phase Stepper (or Golden Victory Banner when GAME_OVER) */}
-        {game.phase === 'GAME_OVER' && winner ? (
+        {displayedGame.phase === 'GAME_OVER' && winner ? (
           <button
             type="button"
             className="victory-top-banner"
@@ -713,7 +760,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
         ) : (
           <div className="phase-stepper" aria-label="Fase del turno">
             {PHASE_STEPS.map((step) => {
-              const isActive = game.phase === step.key;
+              const isActive = displayedGame.phase === step.key;
               return (
                 <div key={step.key} className={`phase-step ${isActive ? 'active' : ''}`}>
                   <span className="phase-num">{step.num}</span>
@@ -795,15 +842,21 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
               defenderName={
                 game.players.find((p) => p.id === game.lastCombat?.defenderId)?.name ?? 'Difensore'
               }
-              onClose={() => setShowCombatToast(false)}
+              onSettled={(combatId) => setSettledCombatId(combatId)}
+              onClose={() => {
+                if (game.lastCombat) {
+                  setSettledCombatId(game.lastCombat.id);
+                }
+                setShowCombatToast(false);
+              }}
             />
           )}
         </div>
 
-        {/* INTERACTIVE CAGLIARI MAP */}
+        {/* INTERACTIVE CAGLIARI MAP (synchronized with dice roll!) */}
         <CagliariMap
-          game={game}
-          isMyTurn={isMyTurn}
+          game={displayedGame}
+          isMyTurn={isMyTurn && !isDiceRolling}
           selectedId={selectedId}
           targetId={targetId}
           targetIds={targetIds}
@@ -814,8 +867,17 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
 
       {/* BOTTOM CONTEXTUAL ACTION DOCK */}
       <section className="bottom-dock" aria-label="Azioni di gioco">
-        {/* VICTORY */}
-        {game.phase === 'GAME_OVER' && winner ? (
+        {/* WHILE DICE ARE TUMBLING — KEEP SUSPENSE WITHOUT SPOILING CONQUEST OR VICTORY */}
+        {isDiceRolling ? (
+          <div className="dock-stack">
+            <div className="waiting-line">
+              <Swords size={16} aria-hidden="true" />
+              <span>
+                <strong>Scontro in corso!</strong> I dadi stanno rotolando...
+              </span>
+            </div>
+          </div>
+        ) : /* VICTORY */ displayedGame.phase === 'GAME_OVER' && winner ? (
           <div className="victory-dock">
             <div className="victory-row">
               <Trophy size={26} className="trophy-ico" aria-hidden="true" />
@@ -843,33 +905,33 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
               </button>
             </div>
           </div>
-        ) : game.pendingConquest && isMyTurn ? (
+        ) : displayedGame.pendingConquest && isMyTurn ? (
           /* CONQUEST TROOP ADVANCE */
           <div className="dock-stack">
             <div className="dock-info-line">
               <Swords size={16} aria-hidden="true" />
               <span>
                 Hai conquistato{' '}
-                <strong>{TERRITORY_BY_ID[game.pendingConquest.toId]?.name}</strong>! Quante armate
+                <strong>{TERRITORY_BY_ID[displayedGame.pendingConquest.toId]?.name}</strong>! Quante armate
                 avanzano?
               </span>
             </div>
             <div className="slider-row">
               <input
                 type="range"
-                min={game.pendingConquest.minMove}
-                max={game.pendingConquest.maxMove}
+                min={displayedGame.pendingConquest.minMove}
+                max={displayedGame.pendingConquest.maxMove}
                 value={Math.max(
-                  game.pendingConquest.minMove,
-                  Math.min(moveAmount, game.pendingConquest.maxMove),
+                  displayedGame.pendingConquest.minMove,
+                  Math.min(moveAmount, displayedGame.pendingConquest.maxMove),
                 )}
                 onChange={(e) => setMoveAmount(Number(e.target.value))}
                 aria-label="Numero armate da spostare nel quartiere conquistato"
               />
               <strong className="slider-val">
                 {Math.max(
-                  game.pendingConquest.minMove,
-                  Math.min(moveAmount, game.pendingConquest.maxMove),
+                  displayedGame.pendingConquest.minMove,
+                  Math.min(moveAmount, displayedGame.pendingConquest.maxMove),
                 )}
               </strong>
             </div>
@@ -877,8 +939,9 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
               type="button"
               className="btn-primary full-width"
               onClick={() => {
+                const targetToSelect = displayedGame.pendingConquest?.toId ?? null;
                 manager.dispatchAction({ type: 'CONQUEST_MOVE', amount: moveAmount });
-                setSelectedId(game.pendingConquest?.toId ?? null);
+                setSelectedId(targetToSelect);
                 setTargetId(null);
               }}
             >

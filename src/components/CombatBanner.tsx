@@ -8,6 +8,7 @@ interface CombatBannerProps {
   combat: CombatEvent;
   attackerName: string;
   defenderName: string;
+  onSettled?: (combatId: number) => void;
   onClose: () => void;
 }
 
@@ -62,6 +63,7 @@ export const CombatBanner: React.FC<CombatBannerProps> = ({
   combat,
   attackerName,
   defenderName,
+  onSettled,
   onClose,
 }) => {
   const isBlitz = Boolean(combat.blitzRolls && combat.blitzRolls > 1);
@@ -72,6 +74,8 @@ export const CombatBanner: React.FC<CombatBannerProps> = ({
 
   const latestCombatRef = useRef(combat);
   latestCombatRef.current = combat;
+  const onSettledRef = useRef(onSettled);
+  onSettledRef.current = onSettled;
   const lastStartedIdRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -116,6 +120,8 @@ export const CombatBanner: React.FC<CombatBannerProps> = ({
       setAnimAttDice(finalAtt);
       setAnimDefDice(finalDef);
       setIsRolling(false);
+      // Reveal updated map army counts & conquest state in the exact same render frame as the dice!
+      onSettledRef.current?.(snap.id);
       if (conquered) {
         playConquestFanfare();
       }

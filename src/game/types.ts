@@ -107,6 +107,8 @@ export interface CombatEvent {
   defenderColor: PlayerColorId;
   fromId: string;
   toId: string;
+  fromArmiesBefore: number;
+  toArmiesBefore: number;
   attackerDice: number[];
   defenderDice: number[];
   attackerLosses: number;

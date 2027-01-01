@@ -560,6 +560,8 @@ describe('Risiko Grande Cagliari Engine', () => {
     expect(atkRes.error).toBeUndefined();
     expect(atkRes.state.lastCombat?.attackerColor).toBe(active.color);
     expect(atkRes.state.lastCombat?.defenderColor).toBe(other.color);
+    expect(atkRes.state.lastCombat?.fromArmiesBefore).toBe(5);
+    expect(atkRes.state.lastCombat?.toArmiesBefore).toBe(2);
     expect(atkRes.state.log.length).toBeLessThanOrEqual(20);
   });
 });

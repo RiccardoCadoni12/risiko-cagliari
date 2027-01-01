@@ -644,6 +644,8 @@ function executeSingleRoll(
 ): CombatEvent {
   const fromState = state.territories[fromId];
   const toState = state.territories[toId];
+  const fromArmiesBefore = fromState.armies;
+  const toArmiesBefore = toState.armies;
   const defender = state.players.find((p) => p.id === toState.ownerId)!;
 
   const maxAttDice = Math.min(3, fromState.armies - 1);
@@ -681,6 +683,8 @@ function executeSingleRoll(
     defenderColor: defender.color,
     fromId,
     toId,
+    fromArmiesBefore,
+    toArmiesBefore,
     attackerDice,
     defenderDice,
     attackerLosses,
@@ -890,6 +894,8 @@ export function applyAction(
       }
 
       const defender = state.players.find((p) => p.id === toState.ownerId);
+      const blitzFromBefore = fromState.armies;
+      const blitzToBefore = toState.armies;
       let rolls = 0;
       let totalAttLosses = 0;
       let totalDefLosses = 0;
@@ -908,6 +914,8 @@ export function applyAction(
       }
 
       if (lastEv) {
+        lastEv.fromArmiesBefore = blitzFromBefore;
+        lastEv.toArmiesBefore = blitzToBefore;
         lastEv.blitzRolls = rolls;
         lastEv.totalAttackerLosses = totalAttLosses;
         lastEv.totalDefenderLosses = totalDefLosses;
