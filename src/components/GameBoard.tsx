@@ -76,7 +76,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
 
   const [openModal, setOpenModal] = useState<
     'none' | 'briefing' | 'cards' | 'mission' | 'zones' | 'info' | 'victory'
-  >('briefing');
+  >(() => (snapshot.restoredFromReload ? 'none' : 'briefing'));
   const [showCombatToast, setShowCombatToast] = useState(false);
 
   const seenGameId = useRef<string>(game.id);

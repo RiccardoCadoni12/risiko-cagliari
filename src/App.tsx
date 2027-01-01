@@ -16,9 +16,10 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     const unsub = manager.subscribe(setSnapshot);
+    manager.tryRestoreOnReload();
     return () => {
       unsub();
-      manager.leaveRoom();
+      manager.dispose();
     };
   }, [manager]);
 
