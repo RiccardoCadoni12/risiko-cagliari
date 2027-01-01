@@ -186,7 +186,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
               )}
             </div>
 
-            <ul className="lobby-players-list">
+            <ul className="lobby-players-list" role="list">
               {room.lobbyPlayers.map((p) => {
                 const col = COLOR_BY_ID[p.color];
                 return (
@@ -393,7 +393,15 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
         )}
 
         {activeTab === 'join' && (
-          <section className="tab-panel">
+          <form
+            className="tab-panel"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (snapshot.status !== 'connecting' && joinCode.trim().length >= 4) {
+                manager.joinOnlineRoom(joinCode, name || 'Giocatore');
+              }
+            }}
+          >
             <div className="field-group">
               <label htmlFor="room-code-input" className="field-label">
                 Codice stanza (4 caratteri)
@@ -412,19 +420,36 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
               />
             </div>
             <button
-              type="button"
+              type="submit"
               className="btn-primary full-width btn-lg"
               disabled={snapshot.status === 'connecting' || joinCode.trim().length < 4}
-              onClick={() => manager.joinOnlineRoom(joinCode, name || 'Giocatore')}
             >
               <Users size={18} aria-hidden="true" />
               {snapshot.status === 'connecting' ? 'Connessione alla stanza...' : 'Entra nella Stanza'}
             </button>
-          </section>
+          </form>
         )}
 
         {activeTab === 'local' && (
           <section className="tab-panel">
+            <div className="mode-pills" role="group" aria-label="Modalità di vittoria">
+              <button
+                type="button"
+                className={`mode-pill ${selectedMode === 'missions' ? 'active' : ''}`}
+                aria-pressed={selectedMode === 'missions'}
+                onClick={() => setSelectedMode('missions')}
+              >
+                Obiettivi Segreti
+              </button>
+              <button
+                type="button"
+                className={`mode-pill ${selectedMode === 'domination' ? 'active' : ''}`}
+                aria-pressed={selectedMode === 'domination'}
+                onClick={() => setSelectedMode('domination')}
+              >
+                Dominio Totale
+              </button>
+            </div>
             <div className="local-pickers">
               <div className="picker-row">
                 <span>Giocatori umani (stesso telefono)</span>

@@ -3,6 +3,7 @@ import {
   applyAction,
   computeBotAction,
   createInitialGameState,
+  isAiControlled,
   sanitizeStateForPlayer,
 } from '../game/engine';
 import {
@@ -20,6 +21,12 @@ import {
 const PEER_PREFIX = 'risiko-cagliari-v1-';
 const PLAYER_ID_STORAGE_KEY = 'risiko_cagliari_player_id';
 const PLAYER_NAME_STORAGE_KEY = 'risiko_cagliari_player_name';
+
+const PING_INTERVAL_MS = 10_000;
+const PONG_TIMEOUT_MS = 26_000;
+const HOST_STALE_SWEEP_MS = 15_000;
+const HOST_STALE_TIMEOUT_MS = 45_000;
+const RECONNECT_BACKOFF_MS = [1500, 2500, 4000, 6000, 8000];
 
 const STUN_CONFIG: RTCConfiguration = {
   iceServers: [
@@ -80,12 +87,19 @@ export interface SessionSnapshot {
 
 type Listener = (snapshot: SessionSnapshot) => void;
 
+interface ClientConnEntry {
+  conn: DataConnection;
+  playerId: string | null;
+  lastSeen: number;
+}
+
 const BOT_NAMES = ['Bot Casteddu', 'Bot Poetto', 'Bot Bastione', 'Bot Sella'];
 
 export class RoomManager {
   private peer: Peer | null = null;
   private hostConn: DataConnection | null = null;
-  private clientConns = new Map<string, { conn: DataConnection; playerId: string | null }>();
+  // Keyed by exact DataConnection instance (not conn.peer) to prevent reconnect race conditions!
+  private clientConns = new Map<DataConnection, ClientConnEntry>();
 
   private kind: 'online-host' | 'online-client' | 'local' = 'local';
   private status: ConnectionStatus = 'idle';
@@ -100,8 +114,14 @@ export class RoomManager {
 
   private botTimer: number | null = null;
   private reconnectTimer: number | null = null;
+  private keepaliveTimer: number | null = null;
+  private hostSweepTimer: number | null = null;
+  private reconnectAttempt = 0;
+  private lastHostActivityAt = 0;
   private listeners = new Set<Listener>();
   private visibilityHandler: (() => void) | null = null;
+  private onlineHandler: (() => void) | null = null;
+  private beforeUnloadHandler: ((e: BeforeUnloadEvent) => void) | null = null;
 
   subscribe(listener: Listener): () => void {
     this.listeners.add(listener);
@@ -114,8 +134,8 @@ export class RoomManager {
   private getLocalViewerId(): string {
     if (!this.gameState) return this.myPlayerId;
     const active = this.gameState.players[this.gameState.currentPlayerIndex];
-    if (active && !active.isBot) return active.id;
-    const firstHuman = this.gameState.players.find((p) => !p.isBot);
+    if (active && !isAiControlled(active)) return active.id;
+    const firstHuman = this.gameState.players.find((p) => !isAiControlled(p));
     return firstHuman ? firstHuman.id : this.myPlayerId;
   }
 
@@ -171,7 +191,7 @@ export class RoomManager {
           try {
             entry.conn.send(msg);
           } catch {
-            // ignore broken pipe; close event will handle
+            // ignore broken pipe; close/sweep will handle
           }
         }
       }
@@ -193,16 +213,31 @@ export class RoomManager {
       return;
     }
     const current = this.gameState.players[this.gameState.currentPlayerIndex];
-    if (!current || !current.isBot || current.eliminated) return;
+    if (!current || !isAiControlled(current) || current.eliminated) return;
 
     this.botTimer = window.setTimeout(() => {
       if (!this.gameState) return;
       const cur = this.gameState.players[this.gameState.currentPlayerIndex];
-      if (!cur || !cur.isBot) return;
+      if (!cur || !isAiControlled(cur) || cur.eliminated) return;
       const action = computeBotAction(this.gameState);
-      if (action) {
-        const res = applyAction(this.gameState, cur.id, action);
+      if (!action) return;
+
+      const res = applyAction(this.gameState, cur.id, action);
+      if (!res.error) {
         this.gameState = res.state;
+        this.broadcastState();
+        return;
+      }
+
+      // Defensive anti-deadlock fallback so an AI turn can never get stuck retrying an invalid action
+      const fallbackAction: PlayerAction = this.gameState.pendingConquest
+        ? { type: 'CONQUEST_MOVE', amount: this.gameState.pendingConquest.minMove }
+        : this.gameState.phase === 'ATTACK'
+          ? { type: 'END_ATTACK_PHASE' }
+          : { type: 'END_TURN' };
+      const fallbackRes = applyAction(this.gameState, cur.id, fallbackAction);
+      if (!fallbackRes.error) {
+        this.gameState = fallbackRes.state;
         this.broadcastState();
       }
     }, 520);
@@ -214,14 +249,39 @@ export class RoomManager {
       window.clearTimeout(this.reconnectTimer);
       this.reconnectTimer = null;
     }
+    if (this.keepaliveTimer !== null) {
+      window.clearInterval(this.keepaliveTimer);
+      this.keepaliveTimer = null;
+    }
+    if (this.hostSweepTimer !== null) {
+      window.clearInterval(this.hostSweepTimer);
+      this.hostSweepTimer = null;
+    }
     if (this.visibilityHandler) {
       document.removeEventListener('visibilitychange', this.visibilityHandler);
       this.visibilityHandler = null;
     }
-    this.hostConn?.close();
+    if (this.onlineHandler) {
+      window.removeEventListener('online', this.onlineHandler);
+      this.onlineHandler = null;
+    }
+    if (this.beforeUnloadHandler) {
+      window.removeEventListener('beforeunload', this.beforeUnloadHandler);
+      this.beforeUnloadHandler = null;
+    }
+    this.reconnectAttempt = 0;
+    try {
+      this.hostConn?.close();
+    } catch {
+      // ignore
+    }
     this.hostConn = null;
     for (const entry of this.clientConns.values()) {
-      entry.conn.close();
+      try {
+        entry.conn.close();
+      } catch {
+        // ignore
+      }
     }
     this.clientConns.clear();
     this.peer?.destroy();
@@ -239,8 +299,48 @@ export class RoomManager {
     this.emit();
   }
 
+  private hasActiveConnectionFor(playerId: string): boolean {
+    for (const entry of this.clientConns.values()) {
+      if (entry.playerId === playerId && entry.conn.open) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private handleClientDisconnect(conn: DataConnection): void {
+    const entry = this.clientConns.get(conn);
+    if (!entry) return;
+    this.clientConns.delete(conn);
+    if (entry.playerId && !this.hasActiveConnectionFor(entry.playerId)) {
+      this.markPlayerConnection(entry.playerId, false);
+    }
+  }
+
+  private appendSystemLog(text: string): void {
+    if (!this.gameState) return;
+    this.gameState = {
+      ...this.gameState,
+      log: [
+        {
+          id: this.gameState.nextEventId,
+          text,
+          tone: 'system' as const,
+          timestamp: Date.now(),
+        },
+        ...this.gameState.log,
+      ].slice(0, 40),
+      nextEventId: this.gameState.nextEventId + 1,
+    };
+  }
+
   // === HOST ONLINE ROOM ===
-  hostOnlineRoom(playerName: string, mode: GameMode = 'missions', forcedCode?: string): void {
+  hostOnlineRoom(
+    playerName: string,
+    mode: GameMode = 'missions',
+    forcedCode?: string,
+    retryCount = 0,
+  ): void {
     this.cleanupNetwork();
     const cleanName = playerName.trim().slice(0, 18) || 'Giocatore 1';
     savePlayerName(cleanName);
@@ -274,41 +374,37 @@ export class RoomManager {
     this.peer = peer;
 
     peer.on('open', () => {
+      if (this.peer !== peer) return;
       this.status = 'connected';
       this.error = null;
       this.emit();
     });
 
     peer.on('connection', (conn) => {
-      this.clientConns.set(conn.peer, { conn, playerId: null });
+      if (this.peer !== peer) return;
+      this.clientConns.set(conn, { conn, playerId: null, lastSeen: Date.now() });
 
       conn.on('data', (raw) => {
+        const entry = this.clientConns.get(conn);
+        if (entry) entry.lastSeen = Date.now();
         this.handleClientMessage(conn, raw as ClientToHostMessage);
       });
 
       conn.on('close', () => {
-        const entry = this.clientConns.get(conn.peer);
-        this.clientConns.delete(conn.peer);
-        if (entry?.playerId) {
-          this.markPlayerConnection(entry.playerId, false);
-        }
+        this.handleClientDisconnect(conn);
       });
 
       conn.on('error', () => {
-        const entry = this.clientConns.get(conn.peer);
-        this.clientConns.delete(conn.peer);
-        if (entry?.playerId) {
-          this.markPlayerConnection(entry.playerId, false);
-        }
+        this.handleClientDisconnect(conn);
       });
     });
 
     peer.on('disconnected', () => {
-      if (this.peer && !this.peer.destroyed) {
+      if (this.peer === peer && !peer.destroyed) {
         this.status = 'reconnecting';
         this.emit();
         try {
-          this.peer.reconnect();
+          peer.reconnect();
         } catch {
           // ignore
         }
@@ -316,9 +412,9 @@ export class RoomManager {
     });
 
     peer.on('error', (err) => {
-      if (err.type === 'unavailable-id' && !forcedCode) {
-        // Collision on random 4-letter code; regenerate automatically!
-        this.hostOnlineRoom(cleanName, mode, generateRoomCode());
+      if (this.peer !== peer) return;
+      if (err.type === 'unavailable-id' && !forcedCode && retryCount < 3) {
+        this.hostOnlineRoom(cleanName, mode, undefined, retryCount + 1);
         return;
       }
       this.status = 'error';
@@ -329,8 +425,34 @@ export class RoomManager {
       this.emit();
     });
 
-    this.visibilityHandler = () => {
-      if (document.visibilityState === 'visible' && this.peer && this.peer.disconnected && !this.peer.destroyed) {
+    // Periodic sweep on host to detect silent 4G/5G NAT drops
+    this.hostSweepTimer = window.setInterval(() => {
+      const now = Date.now();
+      for (const [conn, entry] of Array.from(this.clientConns.entries())) {
+        if (!conn.open || now - entry.lastSeen > HOST_STALE_TIMEOUT_MS) {
+          this.handleClientDisconnect(conn);
+          try {
+            conn.close();
+          } catch {
+            // ignore
+          }
+        }
+      }
+    }, HOST_STALE_SWEEP_MS);
+
+    // Protect host from accidentally closing the tab and ending the P2P session for all 4 phones
+    this.beforeUnloadHandler = (e: BeforeUnloadEvent) => {
+      const hasActiveMatch = Boolean(this.gameState && this.gameState.phase !== 'GAME_OVER');
+      const hasOnlineGuests = this.lobbyPlayers.some((p) => !p.isHost && !p.isBot && p.connected);
+      if (this.kind === 'online-host' && (hasActiveMatch || hasOnlineGuests)) {
+        e.preventDefault();
+        e.returnValue = '';
+      }
+    };
+    window.addEventListener('beforeunload', this.beforeUnloadHandler);
+
+    const tryHostReconnect = () => {
+      if (this.peer && this.peer.disconnected && !this.peer.destroyed) {
         try {
           this.peer.reconnect();
         } catch {
@@ -338,17 +460,37 @@ export class RoomManager {
         }
       }
     };
+
+    this.visibilityHandler = () => {
+      if (document.visibilityState === 'visible') {
+        tryHostReconnect();
+      }
+    };
     document.addEventListener('visibilitychange', this.visibilityHandler);
+
+    this.onlineHandler = () => {
+      tryHostReconnect();
+    };
+    window.addEventListener('online', this.onlineHandler);
   }
 
   private markPlayerConnection(playerId: string, connected: boolean): void {
     const lp = this.lobbyPlayers.find((p) => p.id === playerId);
-    if (lp) lp.connected = connected;
+    let changed = false;
+    if (lp && lp.connected !== connected) {
+      lp.connected = connected;
+      changed = true;
+    }
     if (this.gameState) {
       const gp = this.gameState.players.find((p) => p.id === playerId);
-      if (gp) gp.connected = connected;
+      if (gp && gp.connected !== connected) {
+        gp.connected = connected;
+        changed = true;
+      }
     }
-    this.broadcastState();
+    if (changed) {
+      this.broadcastState();
+    }
   }
 
   private sendError(conn: DataConnection, message: string): void {
@@ -363,15 +505,33 @@ export class RoomManager {
 
   private handleClientMessage(conn: DataConnection, msg: ClientToHostMessage): void {
     if (!msg || typeof msg !== 'object') return;
+    const entry = this.clientConns.get(conn);
+    if (!entry) return;
 
     if (msg.type === 'PING') {
-      if (conn.open) conn.send({ type: 'PONG' } satisfies HostToClientMessage);
+      if (conn.open) {
+        try {
+          conn.send({ type: 'PONG' } satisfies HostToClientMessage);
+        } catch {
+          // ignore
+        }
+      }
       return;
     }
 
     if (msg.type === 'JOIN') {
-      const entry = this.clientConns.get(conn.peer);
-      if (entry) entry.playerId = msg.playerId;
+      // Close and remove any stale connection for this same playerId BEFORE binding the new one
+      for (const [otherConn, otherEntry] of Array.from(this.clientConns.entries())) {
+        if (otherConn !== conn && otherEntry.playerId === msg.playerId) {
+          this.clientConns.delete(otherConn);
+          try {
+            otherConn.close();
+          } catch {
+            // ignore
+          }
+        }
+      }
+      entry.playerId = msg.playerId;
 
       const existing = this.lobbyPlayers.find((p) => p.id === msg.playerId);
       if (existing) {
@@ -381,7 +541,13 @@ export class RoomManager {
         }
         if (this.gameState) {
           const gp = this.gameState.players.find((p) => p.id === msg.playerId);
-          if (gp) gp.connected = true;
+          if (gp) {
+            gp.connected = true;
+            if (gp.botTakeover) {
+              gp.botTakeover = false;
+              this.appendSystemLog(`👤 ${gp.name} si è riconnesso e riprende il controllo.`);
+            }
+          }
         }
         this.broadcastState();
         return;
@@ -416,6 +582,11 @@ export class RoomManager {
       return;
     }
 
+    // Verify sender owns this DataConnection for all subsequent commands
+    if (!entry.playerId || entry.playerId !== msg.playerId) {
+      return;
+    }
+
     if (msg.type === 'SET_COLOR') {
       if (this.gameState) return;
       const target = this.lobbyPlayers.find((p) => p.id === msg.playerId);
@@ -441,6 +612,11 @@ export class RoomManager {
 
     if (msg.type === 'ACTION') {
       if (!this.gameState) return;
+      const gp = this.gameState.players.find((p) => p.id === msg.playerId);
+      if (gp?.botTakeover) {
+        this.sendError(conn, "L'host ha attivato temporaneamente il Bot IA sul tuo posto.");
+        return;
+      }
       const res = applyAction(this.gameState, msg.playerId, msg.action);
       if (res.error) {
         this.sendError(conn, res.error);
@@ -470,6 +646,7 @@ export class RoomManager {
     this.remoteRoom = null;
     this.status = 'connecting';
     this.error = null;
+    this.reconnectAttempt = 0;
     this.emit();
 
     const peer = new Peer({
@@ -478,23 +655,75 @@ export class RoomManager {
     });
     this.peer = peer;
 
+    const scheduleReconnect = () => {
+      if (this.kind !== 'online-client' || !this.roomCode || this.peer !== peer) return;
+      if (this.reconnectTimer !== null) return;
+      const delay =
+        RECONNECT_BACKOFF_MS[Math.min(this.reconnectAttempt, RECONNECT_BACKOFF_MS.length - 1)];
+      this.reconnectAttempt += 1;
+      this.status = 'reconnecting';
+      this.emit();
+      this.reconnectTimer = window.setTimeout(() => {
+        this.reconnectTimer = null;
+        connectToHost();
+      }, delay);
+    };
+
     const connectToHost = () => {
-      if (!this.peer || this.peer.destroyed) return;
-      const conn = this.peer.connect(`${PEER_PREFIX}${this.roomCode}`, {
+      if (this.peer !== peer || peer.destroyed || this.kind !== 'online-client' || !this.roomCode) {
+        return;
+      }
+      if (this.reconnectTimer !== null) {
+        window.clearTimeout(this.reconnectTimer);
+        this.reconnectTimer = null;
+      }
+      if (peer.disconnected) {
+        try {
+          peer.reconnect();
+        } catch {
+          // ignore
+        }
+        scheduleReconnect();
+        return;
+      }
+
+      // Close stale previous hostConn before opening a fresh channel
+      if (this.hostConn) {
+        const prev = this.hostConn;
+        this.hostConn = null;
+        try {
+          prev.close();
+        } catch {
+          // ignore
+        }
+      }
+
+      const conn = peer.connect(`${PEER_PREFIX}${this.roomCode}`, {
         reliable: true,
       });
       this.hostConn = conn;
 
       const timeoutId = window.setTimeout(() => {
-        if (this.status === 'connecting') {
+        if (this.hostConn !== conn) return;
+        if (this.status === 'connecting' && !this.remoteRoom) {
           this.status = 'error';
           this.error = `Impossibile raggiungere la stanza ${this.roomCode}. Controlla che l'host sia online e il codice sia corretto.`;
           this.emit();
+        } else if (!conn.open) {
+          try {
+            conn.close();
+          } catch {
+            // ignore
+          }
+          scheduleReconnect();
         }
-      }, 12000);
+      }, 12_000);
 
       conn.on('open', () => {
+        if (this.hostConn !== conn) return;
         window.clearTimeout(timeoutId);
+        this.reconnectAttempt = 0;
+        this.lastHostActivityAt = Date.now();
         this.status = 'connected';
         this.error = null;
         conn.send({
@@ -506,7 +735,12 @@ export class RoomManager {
       });
 
       conn.on('data', (raw) => {
+        if (this.hostConn !== conn) return;
+        this.lastHostActivityAt = Date.now();
         const msg = raw as HostToClientMessage;
+        if (msg.type === 'PONG') {
+          return;
+        }
         if (msg.type === 'STATE') {
           this.remoteRoom = msg.room;
           this.status = 'connected';
@@ -520,50 +754,125 @@ export class RoomManager {
 
       conn.on('close', () => {
         window.clearTimeout(timeoutId);
-        if (this.kind === 'online-client' && this.roomCode) {
-          this.status = 'reconnecting';
-          this.emit();
-          this.reconnectTimer = window.setTimeout(() => {
-            connectToHost();
-          }, 2200);
-        }
+        if (this.hostConn !== conn) return;
+        this.hostConn = null;
+        scheduleReconnect();
       });
 
       conn.on('error', () => {
         window.clearTimeout(timeoutId);
-        if (this.status === 'connecting') {
+        if (this.hostConn !== conn) return;
+        if (this.status === 'connecting' && !this.remoteRoom) {
           this.status = 'error';
           this.error = `Stanza ${this.roomCode} non trovata o non raggiungibile.`;
           this.emit();
+        } else {
+          scheduleReconnect();
         }
       });
     };
 
+    // Active client keepalive PING/PONG to prevent 4G/5G CGNAT idle drops
+    this.keepaliveTimer = window.setInterval(() => {
+      if (this.kind !== 'online-client' || this.peer !== peer) return;
+      const conn = this.hostConn;
+      if (conn && conn.open) {
+        if (
+          this.lastHostActivityAt > 0 &&
+          Date.now() - this.lastHostActivityAt > PONG_TIMEOUT_MS
+        ) {
+          // Channel is a silent zombie: force clean reconnect
+          this.hostConn = null;
+          try {
+            conn.close();
+          } catch {
+            // ignore
+          }
+          scheduleReconnect();
+          return;
+        }
+        try {
+          conn.send({ type: 'PING', playerId: this.myPlayerId } satisfies ClientToHostMessage);
+        } catch {
+          scheduleReconnect();
+        }
+      }
+    }, PING_INTERVAL_MS);
+
     peer.on('open', () => {
+      if (this.peer !== peer) return;
       connectToHost();
     });
 
-    peer.on('error', (err) => {
-      if (err.type === 'peer-unavailable') {
-        this.status = 'error';
-        this.error = `Nessuna stanza attiva con codice ${this.roomCode}. Verifica il codice con chi ha creato la partita.`;
-      } else {
-        this.status = 'error';
-        this.error = `Errore di rete P2P: ${err.message || err.type}`;
+    peer.on('disconnected', () => {
+      if (this.peer === peer && !peer.destroyed) {
+        this.status = 'reconnecting';
+        this.emit();
+        try {
+          peer.reconnect();
+        } catch {
+          // ignore
+        }
       }
-      this.emit();
     });
 
-    this.visibilityHandler = () => {
-      if (document.visibilityState === 'visible' && this.kind === 'online-client') {
-        if (!this.hostConn || !this.hostConn.open) {
-          this.status = 'reconnecting';
-          this.emit();
+    peer.on('error', (err) => {
+      if (this.peer !== peer) return;
+      if (err.type === 'peer-unavailable' && !this.remoteRoom) {
+        this.status = 'error';
+        this.error = `Nessuna stanza attiva con codice ${this.roomCode}. Verifica il codice con chi ha creato la partita.`;
+        this.emit();
+      } else if (!this.remoteRoom) {
+        this.status = 'error';
+        this.error = `Errore di rete P2P: ${err.message || err.type}`;
+        this.emit();
+      } else {
+        scheduleReconnect();
+      }
+    });
+
+    const probeOrReconnect = () => {
+      if (this.kind !== 'online-client' || this.peer !== peer) return;
+      if (this.hostConn && this.hostConn.open) {
+        try {
+          this.hostConn.send({
+            type: 'PING',
+            playerId: this.myPlayerId,
+          } satisfies ClientToHostMessage);
+        } catch {
           connectToHost();
         }
+      } else {
+        this.reconnectAttempt = 0;
+        this.status = 'reconnecting';
+        this.emit();
+        connectToHost();
+      }
+    };
+
+    this.visibilityHandler = () => {
+      if (document.visibilityState === 'visible') {
+        probeOrReconnect();
       }
     };
     document.addEventListener('visibilitychange', this.visibilityHandler);
+
+    this.onlineHandler = () => {
+      probeOrReconnect();
+    };
+    window.addEventListener('online', this.onlineHandler);
+  }
+
+  retryReconnect(): void {
+    if (this.kind === 'online-client' && this.roomCode) {
+      this.joinOnlineRoom(this.roomCode, this.myName || 'Giocatore');
+    } else if (this.kind === 'online-host' && this.peer && this.peer.disconnected && !this.peer.destroyed) {
+      try {
+        this.peer.reconnect();
+      } catch {
+        // ignore
+      }
+    }
   }
 
   // === LOCAL / PASS-AND-PLAY OR VS BOT ===
@@ -638,6 +947,17 @@ export class RoomManager {
     if (this.kind === 'online-client' || this.gameState) return;
     if (playerId === this.myPlayerId) return;
     this.lobbyPlayers = this.lobbyPlayers.filter((p) => p.id !== playerId);
+    for (const [conn, entry] of Array.from(this.clientConns.entries())) {
+      if (entry.playerId === playerId) {
+        this.sendError(conn, "Sei stato rimosso dalla stanza dall'host.");
+        this.clientConns.delete(conn);
+        try {
+          conn.close();
+        } catch {
+          // ignore
+        }
+      }
+    }
     this.broadcastState();
   }
 
@@ -675,6 +995,25 @@ export class RoomManager {
     if (this.kind === 'online-client') return;
     this.error = null;
     this.gameState = createInitialGameState(this.lobbyPlayers, this.mode);
+    this.broadcastState();
+  }
+
+  // Host can toggle temporary Bot AI takeover for any disconnected/AFK human player so a 4p match never deadlocks
+  togglePlayerBotTakeover(playerId: string): void {
+    if (this.kind === 'online-client' || !this.gameState || this.gameState.phase === 'GAME_OVER') {
+      return;
+    }
+    if (this.kind === 'online-host' && playerId === this.myPlayerId) return;
+    const target = this.gameState.players.find((p) => p.id === playerId);
+    if (!target || target.isBot || target.eliminated) return;
+
+    const nextVal = !target.botTakeover;
+    target.botTakeover = nextVal;
+    this.appendSystemLog(
+      nextVal
+        ? `🤖 L'host ha attivato il Bot IA al posto di ${target.name}.`
+        : `👤 ${target.name} riprende il controllo umano delle sue armate.`,
+    );
     this.broadcastState();
   }
 

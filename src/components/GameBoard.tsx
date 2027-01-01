@@ -2,22 +2,30 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   Award,
+  Bot,
   Check,
   Dices,
   Flame,
   Info,
   Layers,
   MapPin,
+  RefreshCw,
   RotateCcw,
   Shield,
   Sparkles,
   Swords,
   Trophy,
   Users,
+  WifiOff,
   X,
 } from 'lucide-react';
 import { TERRITORY_BY_ID, ZONE_BY_ID } from '../data/cagliariMap';
-import { areConnectedOwned, getPlayerTerritories } from '../game/engine';
+import {
+  areConnectedOwned,
+  getPlayerTerritories,
+  hasMandatoryTris,
+  isAiControlled,
+} from '../game/engine';
 import { COLOR_BY_ID, type ClientGameView } from '../game/types';
 import type { RoomManager, SessionSnapshot } from '../net/p2pRoom';
 import { CagliariMap } from './CagliariMap';
@@ -25,6 +33,7 @@ import {
   CardsModal,
   MissionModal,
   RoomInfoModal,
+  SYMBOL_META,
   StartBriefingModal,
   ZonesModal,
 } from './Modals';
@@ -48,6 +57,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
   const [diceChoice, setDiceChoice] = useState<number>(3);
   const [moveAmount, setMoveAmount] = useState<number>(1);
   const [hintMsg, setHintMsg] = useState<string | null>(null);
+  const [cardToast, setCardToast] = useState<string | null>(null);
 
   const [openModal, setOpenModal] = useState<
     'none' | 'briefing' | 'cards' | 'mission' | 'zones' | 'info'
@@ -55,9 +65,13 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
   const [showCombatToast, setShowCombatToast] = useState(false);
 
   const seenGameId = useRef<string>(game.id);
+  const seenCardIds = useRef<Set<string> | null>(null);
+
   useEffect(() => {
     if (seenGameId.current !== game.id) {
       seenGameId.current = game.id;
+      seenCardIds.current = null;
+      setCardToast(null);
       setOpenModal('briefing');
     }
   }, [game.id]);
@@ -66,11 +80,36 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
   const isMyTurn =
     Boolean(currentPlayer) &&
     currentPlayer.id === snapshot.myPlayerId &&
-    !currentPlayer.isBot &&
+    !isAiControlled(currentPlayer) &&
     game.phase !== 'GAME_OVER';
 
+  const isHost = snapshot.kind === 'online-host' || snapshot.kind === 'local';
   const me = game.players.find((p) => p.id === snapshot.myPlayerId);
   const activeColor = currentPlayer ? COLOR_BY_ID[currentPlayer.color] : COLOR_BY_ID.rosso;
+
+  // Detect newly drawn or captured cards for the local viewer and show clear feedback
+  useEffect(() => {
+    if (!me) return;
+    if (seenCardIds.current === null) {
+      seenCardIds.current = new Set(me.cards.map((c) => c.id));
+      return;
+    }
+    const added = me.cards.filter((c) => !seenCardIds.current!.has(c.id));
+    seenCardIds.current = new Set(me.cards.map((c) => c.id));
+    if (added.length === 1) {
+      const card = added[0];
+      const meta = SYMBOL_META[card.symbol];
+      setCardToast(`🃏 Carta pescata: ${card.label} (${meta.emoji} ${meta.label})!`);
+    } else if (added.length > 1) {
+      setCardToast(`🃏 Hai catturato ${added.length} Carte Territorio!`);
+    }
+  }, [me?.id, me?.cards]);
+
+  useEffect(() => {
+    if (!cardToast) return;
+    const t = window.setTimeout(() => setCardToast(null), 5500);
+    return () => window.clearTimeout(t);
+  }, [cardToast]);
 
   const flashHint = (text: string) => {
     setHintMsg(text);
@@ -78,7 +117,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
 
   useEffect(() => {
     if (!hintMsg) return;
-    const t = window.setTimeout(() => setHintMsg(null), 4000);
+    const t = window.setTimeout(() => setHintMsg(null), 4200);
     return () => window.clearTimeout(t);
   }, [hintMsg]);
 
@@ -113,7 +152,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
     }
   }, [game.turnNumber, game.currentPlayerIndex, isMyTurn]);
 
-  // Live dice combat banner whenever lastCombat changes
+  // Live dice combat banner whenever lastCombat changes (can also be closed manually)
   useEffect(() => {
     if (!game.lastCombat) return;
     setShowCombatToast(true);
@@ -134,6 +173,22 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
       setMoveAmount(maxMovable);
     }
   }, [game.phase, selectedId, targetId, game.territories]);
+
+  // Compact player stats for the always-visible Players Strip
+  const playerStats = useMemo(() => {
+    const counts = new Map<string, { territories: number; armies: number }>();
+    for (const p of game.players) {
+      counts.set(p.id, { territories: 0, armies: 0 });
+    }
+    for (const st of Object.values(game.territories)) {
+      const entry = counts.get(st.ownerId);
+      if (entry) {
+        entry.territories += 1;
+        entry.armies += st.armies;
+      }
+    }
+    return counts;
+  }, [game.players, game.territories]);
 
   // Compute map highlights
   const { selectableIds, targetIds } = useMemo(() => {
@@ -166,7 +221,12 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
       }
     } else if (game.phase === 'FORTIFY') {
       myTerrs.forEach((id) => {
-        if ((game.territories[id]?.armies ?? 0) >= 2) selectable.add(id);
+        if ((game.territories[id]?.armies ?? 0) >= 2) {
+          const hasOwnedNeighbor = TERRITORY_BY_ID[id].neighbors.some(
+            (n) => game.territories[n]?.ownerId === snapshot.myPlayerId,
+          );
+          if (hasOwnedNeighbor) selectable.add(id);
+        }
       });
       if (selectedId && selectable.has(selectedId)) {
         for (const candidate of myTerrs) {
@@ -183,6 +243,17 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
     return { selectableIds: selectable, targetIds: targets };
   }, [game, isMyTurn, selectedId, snapshot.myPlayerId]);
 
+  // Clear stale attack selection automatically if attacker drops to 1 army or target is conquered
+  useEffect(() => {
+    if (!isMyTurn || game.phase !== 'ATTACK' || game.pendingConquest) return;
+    if (selectedId && !selectableIds.has(selectedId)) {
+      setSelectedId(null);
+      setTargetId(null);
+    } else if (targetId && game.territories[targetId]?.ownerId === snapshot.myPlayerId) {
+      setTargetId(null);
+    }
+  }, [isMyTurn, game.phase, game.pendingConquest, game.territories, selectedId, targetId, selectableIds, snapshot.myPlayerId]);
+
   // Attackable neighbor list for quick buttons in the bottom dock
   const attackableNeighborIds = useMemo(() => {
     if (game.phase !== 'ATTACK' || !isMyTurn || !selectedId || !selectableIds.has(selectedId)) {
@@ -192,6 +263,9 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
       (n) => game.territories[n]?.ownerId !== snapshot.myPlayerId,
     );
   }, [game.phase, game.territories, isMyTurn, selectedId, selectableIds, snapshot.myPlayerId]);
+
+  const mustTradeCards =
+    isMyTurn && game.phase === 'REINFORCE' && Boolean(me && hasMandatoryTris(game, me));
 
   const handleSelectTerritory = (tid: string) => {
     if (game.pendingConquest) return;
@@ -206,7 +280,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
 
     if (game.phase === 'REINFORCE') {
       if (ownerId === snapshot.myPlayerId) {
-        if ((me?.cards.length ?? 0) >= 5) {
+        if (mustTradeCards) {
           setOpenModal('cards');
           return;
         }
@@ -216,7 +290,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
         setSelectedId(tid);
       } else {
         flashHint(
-          `Fase 1 (Rinforzi): piazza prima le ultime ${game.reinforcementsLeft} armate sui tuoi quartieri con +, poi potrai attaccare!`,
+          `Fase 1 (Rinforzi): piazza prima le ultime ${game.reinforcementsLeft} armate sui tuoi territori con +, poi potrai attaccare!`,
         );
       }
       return;
@@ -240,7 +314,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
           (n) => game.territories[n]?.ownerId !== snapshot.myPlayerId,
         );
         if (enemyNeighbors.length === 0) {
-          flashHint(`${tName} non confina con nessun quartiere nemico.`);
+          flashHint(`${tName} non confina con nessun territorio nemico.`);
           return;
         }
         setSelectedId(tid);
@@ -263,7 +337,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
         setTargetId(tid);
       } else {
         flashHint(
-          `Per attaccare ${tName} devi possedere un quartiere confinante con almeno 2 armate.`,
+          `Per attaccare ${tName} devi possedere un territorio confinante con almeno 2 armate.`,
         );
       }
       return;
@@ -279,10 +353,17 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
           flashHint(`${tName} ha solo 1 armata (devi lasciarne almeno 1 a presidio).`);
           return;
         }
+        const hasOwnedNeighbor = TERRITORY_BY_ID[tid].neighbors.some(
+          (n) => game.territories[n]?.ownerId === snapshot.myPlayerId,
+        );
+        if (!hasOwnedNeighbor) {
+          flashHint(`${tName} non è collegato ad altri tuoi territori.`);
+          return;
+        }
         setSelectedId(tid);
         setTargetId(null);
       } else {
-        flashHint('Fase 3 (Spostamento): puoi spostare armate solo tra tuoi quartieri collegati.');
+        flashHint('Fase 3 (Spostamento): puoi spostare armate solo tra tuoi territori collegati.');
       }
     }
   };
@@ -317,11 +398,23 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
     : null;
 
   const winner = game.winnerId ? game.players.find((p) => p.id === game.winnerId) : null;
-  const mustTradeCards = isMyTurn && game.phase === 'REINFORCE' && (me?.cards.length ?? 0) >= 5;
+  const showDisconnectedBanner =
+    snapshot.kind !== 'local' && snapshot.status !== 'connected';
+  const hostCanTakeoverCurrentOffline =
+    snapshot.kind === 'online-host' &&
+    game.phase !== 'GAME_OVER' &&
+    Boolean(currentPlayer) &&
+    currentPlayer.id !== snapshot.myPlayerId &&
+    !currentPlayer.isBot &&
+    !currentPlayer.botTakeover &&
+    !currentPlayer.connected &&
+    !currentPlayer.eliminated;
 
   return (
     <div className="game-shell">
-      {/* TOP HUD BAR + CLEAR PHASE STEPPER */}
+      <h1 className="visually-hidden">Risiko Cagliari — Partita in corso</h1>
+
+      {/* TOP HUD BAR + COMPACT PLAYERS STRIP + PHASE STEPPER */}
       <header className="game-header-wrap">
         <div className="game-topbar">
           <div className="turn-identity">
@@ -333,9 +426,19 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
             <div className="turn-text">
               <div className="turn-player-line">
                 <strong>{currentPlayer?.name}</strong>
-                {isMyTurn && <span className="your-turn-chip">Tocca a te</span>}
+                {isMyTurn && <span className="your-turn-chip">Tuo turno</span>}
+                {currentPlayer?.botTakeover && (
+                  <span className="bot-takeover-chip">Bot IA</span>
+                )}
               </div>
-              <span className="turn-phase-line">Turno {game.turnNumber}</span>
+              <div className="turn-phase-line">
+                <span>Turno {game.turnNumber}</span>
+                {game.conqueredThisTurn && game.phase !== 'GAME_OVER' && (
+                  <span className="card-earned-pill" title="Conquista effettuata: pescherai 1 carta a fine turno">
+                    🃏 Carta +1
+                  </span>
+                )}
+              </div>
             </div>
           </div>
 
@@ -379,6 +482,42 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
           </div>
         </div>
 
+        {/* Always-visible compact Players / Territories / Armies bar */}
+        <div className="players-strip" aria-label="Stato giocatori">
+          {game.players.map((p, idx) => {
+            const st = playerStats.get(p.id) ?? { territories: 0, armies: 0 };
+            const col = COLOR_BY_ID[p.color];
+            const isTurn = idx === game.currentPlayerIndex && game.phase !== 'GAME_OVER';
+            const isOffline = snapshot.kind !== 'local' && !p.isBot && !p.connected && !p.eliminated;
+            return (
+              <button
+                key={p.id}
+                type="button"
+                className={`player-pill ${isTurn ? 'is-active' : ''} ${p.eliminated ? 'is-out' : ''} ${isOffline ? 'is-offline' : ''}`}
+                style={{ '--p-col': col.fill } as React.CSSProperties}
+                onClick={() => setOpenModal('info')}
+                aria-label={`${p.name}: ${p.eliminated ? 'eliminato' : `${st.territories} territori, ${st.armies} armate`}`}
+              >
+                <span className="player-pill-dot" aria-hidden="true" />
+                <span className="player-pill-name">{p.name}</span>
+                {p.eliminated ? (
+                  <span className="player-pill-stat">OUT</span>
+                ) : (
+                  <span className="player-pill-stat">
+                    {st.territories}·{st.armies}
+                  </span>
+                )}
+                {(p.isBot || p.botTakeover) && !p.eliminated && (
+                  <Bot size={11} className="player-pill-ico" aria-hidden="true" />
+                )}
+                {isOffline && (
+                  <WifiOff size={11} className="player-pill-ico offline-ico" aria-hidden="true" />
+                )}
+              </button>
+            );
+          })}
+        </div>
+
         {/* 3-Step Visual Phase Stepper */}
         {game.phase !== 'GAME_OVER' && (
           <div className="phase-stepper" aria-label="Fase del turno">
@@ -398,82 +537,125 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
         )}
       </header>
 
-      {/* FLOATING ERROR OR HELPFUL HINT TOAST */}
-      {(snapshot.error || hintMsg) && (
-        <div
-          className={`map-toast ${snapshot.error ? 'error-toast' : 'hint-toast'}`}
-          role={snapshot.error ? 'alert' : 'status'}
-        >
-          <span>{snapshot.error || hintMsg}</span>
-          <button
-            type="button"
-            onClick={() => {
-              manager.clearError();
-              setHintMsg(null);
-            }}
-            aria-label="Chiudi avviso"
-          >
-            <X size={16} aria-hidden="true" />
-          </button>
-        </div>
-      )}
-
-      {/* LIVE COMBAT DICE BANNER WITH PAIR-BY-PAIR OUTCOME */}
-      {showCombatToast && game.lastCombat && (
-        <div className="combat-banner" role="status" aria-live="polite">
-          <div className="combat-banner-header">
-            <span>
-              <strong>{TERRITORY_BY_ID[game.lastCombat.fromId]?.shortName}</strong> ⚔️{' '}
-              <strong>{TERRITORY_BY_ID[game.lastCombat.toId]?.shortName}</strong>
-            </span>
-            {game.lastCombat.conquered ? (
-              <span className="conquest-pill">Conquistato!</span>
-            ) : (
-              <span className="losses-pill">
-                Att -{game.lastCombat.attackerLosses} · Dif -{game.lastCombat.defenderLosses}
+      {/* MAP STAGE + NON-OVERLAPPING TOP OVERLAYS */}
+      <main className="map-area">
+        <div className="map-overlays">
+          {/* Online reconnect status banner */}
+          {showDisconnectedBanner && (
+            <div className="map-toast conn-toast" role="status" aria-live="polite">
+              <span className="conn-toast-text">
+                <WifiOff size={15} aria-hidden="true" />
+                {snapshot.status === 'reconnecting'
+                  ? 'Riconnessione alla stanza in corso...'
+                  : 'Connessione persa con la stanza.'}
               </span>
-            )}
-          </div>
-          <div className="dice-row">
-            <div className="dice-group">
-              <span className="dice-tag">Att</span>
-              {game.lastCombat.attackerDice.map((d, i) => {
-                const defDie = game.lastCombat?.defenderDice[i];
-                const won = defDie !== undefined && d > defDie;
-                return (
-                  <span key={`a-${i}`} className={`die die-att ${won ? 'die-win' : ''}`}>
-                    {d}
-                  </span>
-                );
-              })}
+              <button
+                type="button"
+                className="toast-retry-btn"
+                onClick={() => manager.retryReconnect()}
+              >
+                <RefreshCw size={13} aria-hidden="true" /> Riprova
+              </button>
             </div>
-            <span className="dice-vs">vs</span>
-            <div className="dice-group">
-              <span className="dice-tag">Dif</span>
-              {game.lastCombat.defenderDice.map((d, i) => {
-                const attDie = game.lastCombat?.attackerDice[i];
-                const won = attDie !== undefined && d >= attDie;
-                return (
-                  <span key={`d-${i}`} className={`die die-def ${won ? 'die-win' : ''}`}>
-                    {d}
-                  </span>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-      )}
+          )}
 
-      {/* INTERACTIVE CAGLIARI MAP */}
-      <CagliariMap
-        game={game}
-        isMyTurn={isMyTurn}
-        selectedId={selectedId}
-        targetId={targetId}
-        targetIds={targetIds}
-        selectableIds={selectableIds}
-        onSelectTerritory={handleSelectTerritory}
-      />
+          {/* Error, hint, or newly drawn card toast */}
+          {(snapshot.error || hintMsg || cardToast) && (
+            <div
+              className={`map-toast ${snapshot.error ? 'error-toast' : cardToast ? 'card-toast' : 'hint-toast'}`}
+              role={snapshot.error ? 'alert' : 'status'}
+              aria-live="polite"
+            >
+              <span>{snapshot.error || cardToast || hintMsg}</span>
+              <button
+                type="button"
+                className="toast-close-btn"
+                onClick={() => {
+                  manager.clearError();
+                  setHintMsg(null);
+                  setCardToast(null);
+                }}
+                aria-label="Chiudi avviso"
+              >
+                <X size={16} aria-hidden="true" />
+              </button>
+            </div>
+          )}
+
+          {/* Live Combat Dice Banner — manually dismissible */}
+          {showCombatToast && game.lastCombat && (
+            <div className="combat-banner" role="status" aria-live="polite">
+              <div className="combat-banner-header">
+                <span className="combat-title-text">
+                  <strong>{TERRITORY_BY_ID[game.lastCombat.fromId]?.shortName}</strong> ⚔️{' '}
+                  <strong>{TERRITORY_BY_ID[game.lastCombat.toId]?.shortName}</strong>
+                </span>
+                <div className="combat-header-right">
+                  {game.lastCombat.conquered ? (
+                    <span className="conquest-pill">
+                      {game.lastCombat.blitzRolls && game.lastCombat.blitzRolls > 1
+                        ? `Blitz (${game.lastCombat.blitzRolls}) · Preso!`
+                        : 'Conquistato!'}
+                    </span>
+                  ) : (
+                    <span className="losses-pill">
+                      {game.lastCombat.blitzRolls && game.lastCombat.blitzRolls > 1
+                        ? `Blitz (${game.lastCombat.blitzRolls}) · -${game.lastCombat.totalAttackerLosses ?? game.lastCombat.attackerLosses} / -${game.lastCombat.totalDefenderLosses ?? game.lastCombat.defenderLosses}`
+                        : `Att -${game.lastCombat.attackerLosses} · Dif -${game.lastCombat.defenderLosses}`}
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    className="combat-close-btn"
+                    onClick={() => setShowCombatToast(false)}
+                    aria-label="Chiudi risultato dadi"
+                  >
+                    <X size={15} aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+              <div className="dice-row">
+                <div className="dice-group">
+                  <span className="dice-tag">Att</span>
+                  {game.lastCombat.attackerDice.map((d, i) => {
+                    const defDie = game.lastCombat?.defenderDice[i];
+                    const won = defDie !== undefined && d > defDie;
+                    return (
+                      <span key={`a-${i}`} className={`die die-att ${won ? 'die-win' : ''}`}>
+                        {d}
+                      </span>
+                    );
+                  })}
+                </div>
+                <span className="dice-vs">vs</span>
+                <div className="dice-group">
+                  <span className="dice-tag">Dif</span>
+                  {game.lastCombat.defenderDice.map((d, i) => {
+                    const attDie = game.lastCombat?.attackerDice[i];
+                    const won = attDie !== undefined && d >= attDie;
+                    return (
+                      <span key={`d-${i}`} className={`die die-def ${won ? 'die-win' : ''}`}>
+                        {d}
+                      </span>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* INTERACTIVE CAGLIARI MAP */}
+        <CagliariMap
+          game={game}
+          isMyTurn={isMyTurn}
+          selectedId={selectedId}
+          targetId={targetId}
+          targetIds={targetIds}
+          selectableIds={selectableIds}
+          onSelectTerritory={handleSelectTerritory}
+        />
+      </main>
 
       {/* BOTTOM CONTEXTUAL ACTION DOCK */}
       <section className="bottom-dock" aria-label="Azioni di gioco">
@@ -551,7 +733,21 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
         ) : !isMyTurn ? (
           /* WAITING FOR OTHER PLAYER / BOT */
           <div className="dock-stack">
-            {selectedDef && selectedState && selectedOwner ? (
+            {hostCanTakeoverCurrentOffline && currentPlayer ? (
+              <div className="dock-inline-bar">
+                <span className="dock-instruction offline-alert-text">
+                  <WifiOff size={15} aria-hidden="true" />{' '}
+                  <strong>{currentPlayer.name}</strong> è disconnesso nel suo turno.
+                </span>
+                <button
+                  type="button"
+                  className="btn-primary btn-compact"
+                  onClick={() => manager.togglePlayerBotTakeover(currentPlayer.id)}
+                >
+                  <Bot size={15} aria-hidden="true" /> Fai giocare Bot
+                </button>
+              </div>
+            ) : selectedDef && selectedState && selectedOwner ? (
               <div className="inspect-card">
                 <div className="inspect-main">
                   <MapPin size={16} aria-hidden="true" />
@@ -572,14 +768,15 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
               <div className="waiting-line">
                 <Info size={16} aria-hidden="true" />
                 <span>
-                  Sta giocando <strong>{currentPlayer?.name}</strong>. Tocca un quartiere per
-                  vedere chi lo controlla.
+                  {currentPlayer?.botTakeover
+                    ? `Il Bot IA sta giocando temporaneamente al posto di ${currentPlayer.name}.`
+                    : `Sta giocando ${currentPlayer?.name}. Tocca un territorio per vedere chi lo controlla.`}
                 </span>
               </div>
             )}
           </div>
         ) : game.phase === 'REINFORCE' ? (
-          /* PHASE 1: REINFORCE */
+          /* PHASE 1: REINFORCE (OR FORCED MID-TURN CARD TRADE) */
           <div className="dock-stack">
             {mustTradeCards ? (
               <button
@@ -588,13 +785,15 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
                 onClick={() => setOpenModal('cards')}
               >
                 <Sparkles size={18} aria-hidden="true" />
-                Hai {me?.cards.length} carte: gioca un Tris obbligatorio!
+                {game.midTurnReinforce
+                  ? `Hai ${me?.cards.length} carte dopo l'eliminazione: gioca un Tris subito!`
+                  : `Hai ${me?.cards.length} carte: gioca un Tris obbligatorio!`}
               </button>
             ) : (
               <div className="reinforce-header">
                 <span className="reinforce-prompt">
                   <Shield size={16} aria-hidden="true" />
-                  Tocca i tuoi quartieri con <strong>+</strong> ({game.reinforcementsLeft} armate)
+                  Tocca i tuoi territori con <strong>+</strong> ({game.reinforcementsLeft} armate)
                 </span>
                 <div className="step-pills" aria-label="Quantità rinforzo per tocco">
                   {[
@@ -616,7 +815,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
             )}
           </div>
         ) : game.phase === 'ATTACK' ? (
-          /* PHASE 2: ATTACK — SUPER INTUITIVE! */
+          /* PHASE 2: ATTACK */
           <div className="dock-stack">
             {validAttackPair && selectedId && targetId ? (
               <>
@@ -726,8 +925,8 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
               <div className="dock-inline-bar">
                 <span className="dock-instruction">
                   {selectableIds.size > 0
-                    ? 'Tocca un tuo quartiere (≥2 armate) o direttamente un nemico confinante'
-                    : 'Nessun quartiere ha ≥2 armate per attaccare'}
+                    ? 'Tocca un tuo territorio (≥2 armate) o direttamente un nemico confinante'
+                    : 'Nessun territorio ha ≥2 armate per attaccare'}
                 </span>
                 <button
                   type="button"
@@ -797,15 +996,18 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
               <div className="dock-inline-bar">
                 <span className="dock-instruction">
                   {selectedId && selectableIds.has(selectedId)
-                    ? `Da ${TERRITORY_BY_ID[selectedId].shortName}: tocca un tuo quartiere con +`
-                    : 'Spostamento opzionale: tocca un tuo quartiere (≥2) o passa'}
+                    ? `Da ${TERRITORY_BY_ID[selectedId].shortName}: tocca un tuo territorio con +`
+                    : game.conqueredThisTurn
+                      ? 'Carta garantita! Sposta armate (opzionale) o chiudi il turno'
+                      : 'Spostamento opzionale: tocca un tuo territorio (≥2) o passa'}
                 </span>
                 <button
                   type="button"
                   className="btn-primary"
                   onClick={() => manager.dispatchAction({ type: 'END_TURN' })}
                 >
-                  Fine Turno <ArrowRight size={16} aria-hidden="true" />
+                  {game.conqueredThisTurn ? 'Pesca Carta & Fine' : 'Fine Turno'}{' '}
+                  <ArrowRight size={16} aria-hidden="true" />
                 </button>
               </div>
             )}
@@ -845,6 +1047,9 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
         game={game}
         roomCode={snapshot.room?.roomCode || 'LOCALE'}
         isOnline={snapshot.kind !== 'local'}
+        isHost={isHost}
+        myPlayerId={snapshot.myPlayerId}
+        onToggleBotTakeover={(pid) => manager.togglePlayerBotTakeover(pid)}
         onLeave={() => {
           setOpenModal('none');
           manager.leaveRoom();

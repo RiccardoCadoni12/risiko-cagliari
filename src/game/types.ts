@@ -83,6 +83,7 @@ export interface Player {
   name: string;
   color: PlayerColorId;
   isBot: boolean;
+  botTakeover?: boolean;
   isHost: boolean;
   connected: boolean;
   eliminated: boolean;
@@ -109,6 +110,9 @@ export interface CombatEvent {
   attackerLosses: number;
   defenderLosses: number;
   conquered: boolean;
+  blitzRolls?: number;
+  totalAttackerLosses?: number;
+  totalDefenderLosses?: number;
   timestamp: number;
 }
 
@@ -135,6 +139,7 @@ export interface GameState {
   currentPlayerIndex: number;
   phase: TurnPhase;
   reinforcementsLeft: number;
+  midTurnReinforce?: boolean;
   conqueredThisTurn: boolean;
   fortifiedThisTurn: boolean;
   players: Player[];

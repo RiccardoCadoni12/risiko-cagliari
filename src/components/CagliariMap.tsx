@@ -66,11 +66,15 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
 
   const clampTransform = useCallback((next: Transform): Transform => {
     const scale = Math.max(MIN_SCALE, Math.min(MAX_SCALE, next.scale));
-    const maxOffset = 420 * scale;
+    const rect = containerRef.current?.getBoundingClientRect();
+    const w = rect?.width ?? 400;
+    const h = rect?.height ?? 400;
+    const maxOffsetX = Math.max(48, (w * (scale - 0.85)) / 1.45);
+    const maxOffsetY = Math.max(48, (h * (scale - 0.85)) / 1.45);
     return {
       scale,
-      x: Math.max(-maxOffset, Math.min(maxOffset, next.x)),
-      y: Math.max(-maxOffset, Math.min(maxOffset, next.y)),
+      x: Math.max(-maxOffsetX, Math.min(maxOffsetX, next.x)),
+      y: Math.max(-maxOffsetY, Math.min(maxOffsetY, next.y)),
     };
   }, []);
 
@@ -153,12 +157,14 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
     setTransform((prev) => clampTransform({ ...prev, scale: prev.scale * factor }));
   };
 
-  const playerColorMap = useMemo(() => {
-    const map = new Map<string, (typeof COLOR_BY_ID)[keyof typeof COLOR_BY_ID]>();
+  const { playerColorMap, playerNameMap } = useMemo(() => {
+    const colorMap = new Map<string, (typeof COLOR_BY_ID)[keyof typeof COLOR_BY_ID]>();
+    const nameMap = new Map<string, string>();
     for (const p of game.players) {
-      map.set(p.id, COLOR_BY_ID[p.color]);
+      colorMap.set(p.id, COLOR_BY_ID[p.color]);
+      nameMap.set(p.id, p.name);
     }
-    return map;
+    return { playerColorMap: colorMap, playerNameMap: nameMap };
   }, [game.players]);
 
   const hasFocusTargets =
@@ -225,6 +231,7 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
           transform: `translate3d(${transform.x}px, ${transform.y}px, 0) scale(${transform.scale})`,
         }}
       >
+        <title>Mappa Risiko Cagliari — 42 territori e 7 continenti da Capoterra a Villasimius</title>
         <defs>
           <radialGradient id="sea-grad" cx="46%" cy="72%" r="74%">
             <stop offset="0%" stopColor="#1D5682" />
@@ -260,11 +267,21 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
           >
             <path d="M 0 1 L 10 5 L 0 9 z" fill="#FF3B4E" />
           </marker>
+          <marker
+            id="sea-dot"
+            viewBox="0 0 8 8"
+            refX="4"
+            refY="4"
+            markerWidth="5"
+            markerHeight="5"
+          >
+            <circle cx="4" cy="4" r="3" fill="#D8EEFF" stroke="#112D47" strokeWidth="1" />
+          </marker>
         </defs>
 
         <rect x="-250" y="-250" width="1950" height="1360" fill="url(#sea-grad)" />
 
-        <g opacity="0.16" fill="none" stroke="#9BD0F5" strokeWidth="1.2">
+        <g opacity="0.16" fill="none" stroke="#9BD0F5" strokeWidth="1.2" aria-hidden="true">
           <path d="M 180 790 Q 380 700 540 720 T 940 755 T 1410 740" />
           <path d="M 160 825 Q 390 740 570 765 T 980 795 T 1430 780" />
           <ellipse cx="148" cy="430" rx="88" ry="105" strokeDasharray="4 6" />
@@ -274,23 +291,26 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
           d="M 45 270 Q 150 300 185 400 Q 208 470 258 530 Q 185 555 85 510 Q 35 440 45 270 Z"
           fill="url(#lagoon-grad)"
           opacity="0.55"
+          aria-hidden="true"
         />
 
-        <text x="415" y="724" className="sea-label" textAnchor="middle">
-          GOLFO DEGLI ANGELI
-        </text>
-        <text x="112" y="425" className="sea-label sea-label-small" textAnchor="middle">
-          STAGNO DI
-        </text>
-        <text x="112" y="443" className="sea-label sea-label-small" textAnchor="middle">
-          SANTA GILLA
-        </text>
-        <text x="1030" y="732" className="sea-label sea-label-small" textAnchor="middle">
-          MAR TIRRENO
-        </text>
+        <g aria-hidden="true">
+          <text x="415" y="724" className="sea-label" textAnchor="middle">
+            GOLFO DEGLI ANGELI
+          </text>
+          <text x="112" y="425" className="sea-label sea-label-small" textAnchor="middle">
+            STAGNO DI
+          </text>
+          <text x="112" y="443" className="sea-label sea-label-small" textAnchor="middle">
+            SANTA GILLA
+          </text>
+          <text x="1030" y="726" className="sea-label sea-label-small" textAnchor="middle">
+            MAR TIRRENO
+          </text>
+        </g>
 
         {/* Continent / Municipality header labels around outer rim */}
-        <g className="continent-rim-labels" pointerEvents="none">
+        <g className="continent-rim-labels" pointerEvents="none" aria-hidden="true">
           <text x="142" y="482" textAnchor="middle" className="continent-tag">
             CAPOTERRA (+2)
           </text>
@@ -308,7 +328,7 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
           </text>
         </g>
 
-        <g transform="translate(310, 742)" opacity="0.46">
+        <g transform="translate(310, 742)" opacity="0.46" aria-hidden="true">
           <circle r="26" fill="none" stroke="#D9C8A9" strokeWidth="1" />
           <path d="M 0 -32 L 5 -6 L 0 0 L -5 -6 Z" fill="#F5E9D3" />
           <path d="M 0 32 L 5 6 L 0 0 L -5 6 Z" fill="#9BB6CE" />
@@ -319,21 +339,50 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
           </text>
         </g>
 
-        <g className="sea-links">
+        {/* Maritime routes & bridges */}
+        <g className="sea-links" pointerEvents="none">
           {SEA_LINKS.map((link) => {
             const isActive =
               (selectedId === link.from && targetIds.has(link.to)) ||
               (selectedId === link.to && targetIds.has(link.from));
             return (
-              <path
-                key={`${link.from}-${link.to}`}
-                d={link.path}
-                fill="none"
-                stroke={isActive ? '#FFFFFF' : '#C8DFEE'}
-                strokeWidth={isActive ? 4.2 : 2.2}
-                strokeDasharray="6 5"
-                opacity={isActive ? 1 : 0.72}
-              />
+              <g key={`${link.from}-${link.to}`}>
+                <path
+                  d={link.path}
+                  fill="none"
+                  stroke="#0B2238"
+                  strokeWidth={isActive ? 7.5 : 4.5}
+                  strokeLinecap="round"
+                  opacity={isActive ? 0.85 : 0.45}
+                />
+                <path
+                  d={link.path}
+                  fill="none"
+                  stroke={isActive ? '#FFE066' : '#CFE9FA'}
+                  strokeWidth={isActive ? 4.4 : 2.5}
+                  strokeDasharray="8 6"
+                  strokeLinecap="round"
+                  markerStart="url(#sea-dot)"
+                  markerEnd="url(#sea-dot)"
+                  opacity={isActive ? 1 : 0.88}
+                />
+                {link.shortLabel && link.labelX !== undefined && link.labelY !== undefined && (
+                  <g transform={`translate(${link.labelX}, ${link.labelY})`}>
+                    <text
+                      textAnchor="middle"
+                      className={`sea-link-halo ${isActive ? 'is-active' : ''}`}
+                    >
+                      ⚓ {link.shortLabel}
+                    </text>
+                    <text
+                      textAnchor="middle"
+                      className={`sea-link-label ${isActive ? 'is-active' : ''}`}
+                    >
+                      ⚓ {link.shortLabel}
+                    </text>
+                  </g>
+                )}
+              </g>
             );
           })}
         </g>
@@ -343,6 +392,7 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
           {TERRITORIES.map((t) => {
             const state = game.territories[t.id];
             const ownerColor = state ? playerColorMap.get(state.ownerId) : undefined;
+            const ownerName = state ? playerNameMap.get(state.ownerId) ?? 'Sconosciuto' : 'Nessuno';
             const zone = ZONE_BY_ID[t.zone];
             const isSelected = selectedId === t.id;
             const isTarget = targetIds.has(t.id);
@@ -350,7 +400,7 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
             const isSelectable = selectableIds.has(t.id);
 
             // Focus-dim non-relevant territories when choosing a target or reinforcing
-            let dimOpacity = 0.9;
+            let dimOpacity = 0.92;
             if (hasFocusTargets) {
               dimOpacity = isSelected || isTarget ? 1 : 0.36;
             } else if (isMyTurn && game.phase === 'REINFORCE') {
@@ -394,10 +444,17 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
                 onClick={() => handleTerritoryTap(t.id)}
                 role="button"
                 tabIndex={0}
-                aria-label={`${t.name}, zona ${zone.name}, ${state?.armies ?? 0} armate`}
+                aria-label={`${t.name}, ${zone.name}, controllato da ${ownerName}, ${state?.armies ?? 0} armate`}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
+                  if (e.key === 'Enter') {
                     e.preventDefault();
+                    onSelectTerritory(t.id);
+                  } else if (e.key === ' ') {
+                    e.preventDefault();
+                  }
+                }}
+                onKeyUp={(e) => {
+                  if (e.key === ' ') {
                     onSelectTerritory(t.id);
                   }
                 }}
@@ -479,7 +536,7 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
                 opacity={dimmed ? 0.55 : 1}
               >
                 <circle
-                  r={isSelected || isChosenTarget ? 17 : 14.5}
+                  r={isSelected || isChosenTarget ? 18.5 : 16}
                   cy="-5"
                   fill={ownerColor?.dark ?? '#222'}
                   stroke={
@@ -489,10 +546,10 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
                         ? '#FFFFFF'
                         : '#F8F4EC'
                   }
-                  strokeWidth={isSelected || isChosenTarget ? 3.5 : 2}
+                  strokeWidth={isSelected || isChosenTarget ? 3.5 : 2.2}
                 />
                 <text
-                  y="-4"
+                  y="-4.5"
                   textAnchor="middle"
                   dominantBaseline="central"
                   className="army-count-text"
@@ -502,9 +559,9 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
 
                 {/* Crisp floating action marker on attackable/fortifiable targets */}
                 {isTarget && (
-                  <g transform="translate(15, -18)">
+                  <g transform="translate(16, -19)">
                     <circle
-                      r="11"
+                      r="11.5"
                       fill={game.phase === 'ATTACK' ? '#D62839' : '#1E8254'}
                       stroke="#FFFFFF"
                       strokeWidth="2"
@@ -513,7 +570,7 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
                       y="0.5"
                       textAnchor="middle"
                       dominantBaseline="central"
-                      fontSize="11"
+                      fontSize="11.5"
                       fill="#FFFFFF"
                       fontWeight="800"
                     >
@@ -524,13 +581,13 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
 
                 {/* Subtle "+" marker during reinforce on owned territories */}
                 {!hasFocusTargets && isMyTurn && game.phase === 'REINFORCE' && isSelectable && (
-                  <g transform="translate(14, -17)">
-                    <circle r="8.5" fill="#1E8254" stroke="#FFFFFF" strokeWidth="1.6" />
+                  <g transform="translate(15, -18)">
+                    <circle r="9" fill="#1E8254" stroke="#FFFFFF" strokeWidth="1.8" />
                     <text
                       y="0.5"
                       textAnchor="middle"
                       dominantBaseline="central"
-                      fontSize="11"
+                      fontSize="11.5"
                       fill="#FFFFFF"
                       fontWeight="800"
                     >
@@ -539,10 +596,10 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
                   </g>
                 )}
 
-                <text y="20" textAnchor="middle" className="territory-name-halo">
+                <text y="23" textAnchor="middle" className="territory-name-halo">
                   {t.shortName}
                 </text>
-                <text y="20" textAnchor="middle" className="territory-name-text">
+                <text y="23" textAnchor="middle" className="territory-name-text">
                   {t.shortName}
                 </text>
               </g>

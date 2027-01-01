@@ -33,6 +33,9 @@ export interface SeaLink {
   from: string;
   to: string;
   label: string;
+  shortLabel?: string;
+  labelX?: number;
+  labelY?: number;
   path: string;
 }
 
@@ -456,8 +459,8 @@ export const TERRITORIES: TerritoryDef[] = [
     zone: 'villasimius',
     neighbors: ['foxi_flumini', 'geremeas', 'torre_stelle'],
     polygon: [V.qe_e1, V.v_cap_ge, V.v_cap_ts, V.cs_s1, V.v_fl_s, V.v_fl_cap],
-    cx: 1170,
-    cy: 556,
+    cx: 1174,
+    cy: 524,
     landmark: 'Porto di Capitana, Baia Azzurra & Is Mortorius',
   },
   {
@@ -467,7 +470,7 @@ export const TERRITORIES: TerritoryDef[] = [
     zone: 'villasimius',
     neighbors: ['capitana', 'torre_stelle', 'solanas'],
     polygon: [V.qe_e1, V.cs_n1, V.cs_n2, V.v_ge_so, V.v_cap_ge],
-    cx: 1272,
+    cx: 1274,
     cy: 432,
     landmark: "Spiaggia di Geremeas, Mari Pintau & Kal'e Moru",
   },
@@ -478,8 +481,8 @@ export const TERRITORIES: TerritoryDef[] = [
     zone: 'villasimius',
     neighbors: ['capitana', 'geremeas', 'solanas', 'villasimius'],
     polygon: [V.v_cap_ge, V.v_ge_so, V.v_ts_so, V.cs_s2, V.cs_s1, V.v_cap_ts],
-    cx: 1234,
-    cy: 590,
+    cx: 1236,
+    cy: 604,
     landmark: "Cannesisa, Genn'e Mari & Promontorio Torre delle Stelle",
   },
   {
@@ -765,31 +768,40 @@ export const SEA_LINKS: SeaLink[] = [
     from: 'maddalena_spiaggia',
     to: 'marina',
     label: 'Ponte della Scafa / SS 195',
-    path: 'M 234 574 Q 305 600 364 580',
+    shortLabel: 'SS 195',
+    labelX: 302,
+    labelY: 604,
+    path: 'M 234 574 Q 302 606 364 582',
   },
   {
     from: 'maddalena_spiaggia',
     to: 'giorgino_sg',
     label: 'Laguna Santa Gilla',
-    path: 'M 176 502 Q 164 422 178 346',
+    path: 'M 176 502 Q 162 424 176 348',
   },
   {
     from: 'poggio_pini',
     to: 'giorgino_sg',
     label: 'Strada Macchiareddu',
-    path: 'M 94 522 Q 80 420 132 344',
+    path: 'M 94 522 Q 78 422 132 344',
   },
   {
     from: 'giorgino_sg',
     to: 'marina',
     label: 'Ponte della Scafa',
-    path: 'M 152 356 Q 112 528 362 590',
+    shortLabel: 'Ponte Scafa',
+    labelX: 264,
+    labelY: 564,
+    path: 'M 186 352 Q 248 518 368 574',
   },
   {
     from: 'sant_elia_poetto',
     to: 'villasimius',
     label: 'Rotta Golfo degli Angeli (Capo S. Elia ↔ Capo Carbonara)',
-    path: 'M 774 754 Q 1055 836 1296 756',
+    shortLabel: 'Rotta Golfo degli Angeli',
+    labelX: 1038,
+    labelY: 794,
+    path: 'M 774 754 Q 1045 824 1296 756',
   },
 ];
 

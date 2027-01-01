@@ -160,6 +160,15 @@ function rollDie(rng: () => number = Math.random): number {
   return Math.floor(rng() * 6) + 1;
 }
 
+function sanitizeInt(value: unknown, min: number, max: number): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return min;
+  return Math.max(min, Math.min(Math.floor(value), max));
+}
+
+export function isAiControlled(player: Pick<Player, 'isBot' | 'botTakeover'> | undefined | null): boolean {
+  return Boolean(player && (player.isBot || player.botTakeover));
+}
+
 function buildDeck(rng: () => number = Math.random): TerritoryCard[] {
   const symbols: CardSymbol[] = ['fante', 'cavaliere', 'cannone'];
   const cards: TerritoryCard[] = TERRITORIES.map((t, idx) => ({
@@ -278,6 +287,15 @@ export function findBestTris(
   return bestIds;
 }
 
+export function hasMandatoryTris(
+  state: Pick<GameState, 'territories'>,
+  player: Pick<Player, 'id' | 'cards'>,
+): boolean {
+  if (player.cards.length < 5) return false;
+  const ownedSet = new Set(getPlayerTerritories(state, player.id));
+  return findBestTris(player.cards, ownedSet) !== null;
+}
+
 export function createInitialGameState(
   lobbyPlayers: LobbyPlayer[],
   mode: GameMode,
@@ -285,58 +303,35 @@ export function createInitialGameState(
 ): GameState {
   const orderedLobby = shuffle(lobbyPlayers, rng);
   const activeColors = new Set(orderedLobby.map((p) => p.color));
-  const usedMissionIds = new Set<string>();
 
-  const players: Player[] = orderedLobby.map((lp) => {
-    if (mode === 'domination') {
-      return {
-        id: lp.id,
-        name: lp.name,
-        color: lp.color,
-        isBot: lp.isBot,
-        isHost: lp.isHost,
-        connected: lp.connected,
-        eliminated: false,
-        missionId: 'domination',
-        cards: [],
-      };
-    }
-
-    // Filter missions valid for this player (never assign own color or absent color to eliminate)
-    const eligible = shuffle(
-      MISSIONS.filter((m) => {
-        if (m.type === 'domination' || usedMissionIds.has(m.id)) return false;
-        if (m.type === 'eliminate_color') {
-          return Boolean(m.targetColor && activeColors.has(m.targetColor) && m.targetColor !== lp.color);
-        }
-        return true;
-      }),
-      rng,
-    );
-
-    const chosen = eligible[0] ?? MISSIONS[0];
-    usedMissionIds.add(chosen.id);
-
-    return {
-      id: lp.id,
-      name: lp.name,
-      color: lp.color,
-      isBot: lp.isBot,
-      isHost: lp.isHost,
-      connected: lp.connected,
-      eliminated: false,
-      missionId: chosen.id,
-      cards: [],
-    };
-  });
+  const players: Player[] = orderedLobby.map((lp) => ({
+    id: lp.id,
+    name: lp.name,
+    color: lp.color,
+    isBot: lp.isBot,
+    botTakeover: false,
+    isHost: lp.isHost,
+    connected: lp.connected,
+    eliminated: false,
+    missionId: 'domination',
+    cards: [],
+  }));
 
   const shuffledTerritories = shuffle(TERRITORIES, rng);
   const territories: Record<string, { ownerId: string; armies: number }> = {};
 
-  // Deal 40 territories evenly (with 4 players: exact 10 each!)
-  shuffledTerritories.forEach((t, idx) => {
-    const owner = players[idx % players.length];
-    territories[t.id] = { ownerId: owner.id, armies: 1 };
+  // Deal all 42 territories evenly; give any remainder (e.g. 2 extra in 4p: 10,10,11,11)
+  // to players later in turn order to balance first-turn advantage.
+  const basePerPlayer = Math.floor(shuffledTerritories.length / players.length);
+  const extraCount = shuffledTerritories.length % players.length;
+  let cursor = 0;
+  players.forEach((owner, pIdx) => {
+    const receivesExtra = pIdx >= players.length - extraCount;
+    const count = basePerPlayer + (receivesExtra ? 1 : 0);
+    for (let k = 0; k < count; k++) {
+      const t = shuffledTerritories[cursor++];
+      territories[t.id] = { ownerId: owner.id, armies: 1 };
+    }
   });
 
   // Classic Risiko starting armies (30 each for 4p, 35 for 3p, 40 for 2p)
@@ -345,11 +340,70 @@ export function createInitialGameState(
     const owned = Object.entries(territories)
       .filter(([, st]) => st.ownerId === player.id)
       .map(([id]) => id);
+    const softCap = Math.ceil(totalStartingArmies / Math.max(1, owned.length)) + 2;
     let toPlace = Math.max(0, totalStartingArmies - owned.length);
     while (toPlace > 0) {
-      const pick = owned[Math.floor(rng() * owned.length)];
+      const underCap = owned.filter((id) => territories[id].armies < softCap);
+      const pool = underCap.length > 0 ? underCap : owned;
+      const pick = pool[Math.floor(rng() * pool.length)];
       territories[pick].armies += 1;
       toPlace -= 1;
+    }
+  }
+
+  // Assign secret missions AFTER territory/army setup so no player can win on turn 0
+  if (mode === 'missions') {
+    const usedMissionIds = new Set<string>();
+    const tempState: GameState = {
+      id: 'init',
+      mode,
+      turnNumber: 1,
+      currentPlayerIndex: 0,
+      phase: 'REINFORCE',
+      reinforcementsLeft: 0,
+      conqueredThisTurn: false,
+      fortifiedThisTurn: false,
+      players,
+      territories,
+      deck: [],
+      discard: [],
+      pendingConquest: null,
+      lastCombat: null,
+      winnerId: null,
+      winReason: null,
+      log: [],
+      nextEventId: 1,
+    };
+
+    for (const player of players) {
+      const eligible = shuffle(
+        MISSIONS.filter((m) => {
+          if (m.type === 'domination' || usedMissionIds.has(m.id)) return false;
+          // In 2-player games each player starts with 21 territories: exclude 18/24 count missions
+          if (
+            players.length === 2 &&
+            (m.type === 'territories_count' || m.type === 'territories_two_armies')
+          ) {
+            return false;
+          }
+          if (m.type === 'eliminate_color') {
+            return Boolean(m.targetColor && activeColors.has(m.targetColor) && m.targetColor !== player.color);
+          }
+          return true;
+        }),
+        rng,
+      );
+
+      // Prefer a mission that is NOT already satisfied at game start
+      let chosen = eligible.find((m) => {
+        player.missionId = m.id;
+        return checkPlayerMission(tempState, player) === null;
+      });
+      if (!chosen) {
+        chosen = eligible[0] ?? MISSIONS[0];
+      }
+      player.missionId = chosen.id;
+      usedMissionIds.add(chosen.id);
     }
   }
 
@@ -370,6 +424,7 @@ export function createInitialGameState(
     currentPlayerIndex: 0,
     phase: 'REINFORCE',
     reinforcementsLeft: initialReinf,
+    midTurnReinforce: false,
     conqueredThisTurn: false,
     fortifiedThisTurn: false,
     players,
@@ -489,36 +544,59 @@ function addLog(
   ].slice(0, 40);
 }
 
-function drawCard(state: GameState, player: Player, rng: () => number): void {
+function drawCard(state: GameState, player: Player, rng: () => number): TerritoryCard | null {
   if (state.deck.length === 0 && state.discard.length > 0) {
     state.deck = shuffle(state.discard, rng);
     state.discard = [];
   }
-  const card = state.deck.pop();
+  const card = state.deck.pop() ?? null;
   if (card) {
     player.cards = [...player.cards, card];
   }
+  return card;
 }
 
 function checkAnyVictory(state: GameState): void {
-  for (const p of state.players) {
+  // Official Risiko priority: check active turn player first, then remaining players
+  const orderedIndices = [
+    state.currentPlayerIndex,
+    ...state.players.map((_, idx) => idx).filter((idx) => idx !== state.currentPlayerIndex),
+  ];
+  for (const idx of orderedIndices) {
+    const p = state.players[idx];
+    if (!p) continue;
     const reason = checkPlayerMission(state, p);
     if (reason) {
       state.winnerId = p.id;
       state.winReason = reason;
       state.phase = 'GAME_OVER';
       state.pendingConquest = null;
+      state.midTurnReinforce = false;
       addLog(state, `🏆 ${p.name} vince la partita! ${reason}`, 'victory');
       return;
     }
   }
 }
 
+function triggerForcedCardTradeIfNeeded(state: GameState, player: Player): void {
+  if (state.phase !== 'ATTACK' || state.pendingConquest) return;
+  if (!hasMandatoryTris(state, player)) return;
+  state.phase = 'REINFORCE';
+  state.midTurnReinforce = true;
+  addLog(
+    state,
+    `🃏 ${player.name} ha ${player.cards.length} carte dopo l'eliminazione: deve giocare un Tris e schierare subito i rinforzi!`,
+    'info',
+  );
+}
+
 function advanceTurn(state: GameState, rng: () => number): void {
   const current = state.players[state.currentPlayerIndex];
   if (state.conqueredThisTurn && !current.eliminated) {
-    drawCard(state, current, rng);
-    addLog(state, `${current.name} pesca 1 Carta Territorio.`, 'info');
+    const drawn = drawCard(state, current, rng);
+    if (drawn) {
+      addLog(state, `${current.name} pesca 1 Carta Territorio.`, 'info');
+    }
   }
 
   checkAnyVictory(state);
@@ -539,6 +617,7 @@ function advanceTurn(state: GameState, rng: () => number): void {
   state.currentPlayerIndex = nextIdx;
   const nextPlayer = state.players[nextIdx];
   state.phase = 'REINFORCE';
+  state.midTurnReinforce = false;
   state.conqueredThisTurn = false;
   state.fortifiedThisTurn = false;
   state.pendingConquest = null;
@@ -558,13 +637,18 @@ function executeSingleRoll(
   toId: string,
   requestedDice: number | undefined,
   rng: () => number,
+  suppressBattleLog = false,
 ): CombatEvent {
   const fromState = state.territories[fromId];
   const toState = state.territories[toId];
   const defender = state.players.find((p) => p.id === toState.ownerId)!;
 
   const maxAttDice = Math.min(3, fromState.armies - 1);
-  const attCount = Math.max(1, Math.min(maxAttDice, requestedDice ?? maxAttDice));
+  const safeRequested =
+    typeof requestedDice === 'number' && Number.isFinite(requestedDice)
+      ? requestedDice
+      : maxAttDice;
+  const attCount = sanitizeInt(safeRequested, 1, maxAttDice);
   // Italian Risiko: defender rolls up to 3 dice!
   const defCount = Math.min(3, toState.armies);
 
@@ -613,16 +697,17 @@ function executeSingleRoll(
     if (defenderRemaining === 0) {
       defender.eliminated = true;
       defender.eliminatedBy = attacker.id;
-      if (defender.cards.length > 0) {
+      const capturedCount = defender.cards.length;
+      if (capturedCount > 0) {
         attacker.cards = [...attacker.cards, ...defender.cards];
         defender.cards = [];
       }
       addLog(
         state,
-        `⚔️ ${attacker.name} conquista ${TERRITORY_BY_ID[toId].name} ed elimina ${defender.name} (${COLOR_BY_ID[defender.color].name})!`,
+        `⚔️ ${attacker.name} conquista ${TERRITORY_BY_ID[toId].name} ed elimina ${defender.name} (${COLOR_BY_ID[defender.color].name})${capturedCount > 0 ? ` (+${capturedCount} carte)` : ''}!`,
         'conquest',
       );
-    } else {
+    } else if (!suppressBattleLog) {
       addLog(
         state,
         `🏴 ${attacker.name} conquista ${TERRITORY_BY_ID[toId].name} da ${defender.name}!`,
@@ -635,6 +720,7 @@ function executeSingleRoll(
       toState.armies = maxMove;
       state.pendingConquest = null;
       checkAnyVictory(state);
+      triggerForcedCardTradeIfNeeded(state, attacker);
     } else {
       // Reserve minimum armies in target provisionally, let player choose exact move
       toState.armies = minMove;
@@ -648,7 +734,7 @@ function executeSingleRoll(
       // Note: check victory right away too since ownership already changed!
       checkAnyVictory(state);
     }
-  } else {
+  } else if (!suppressBattleLog) {
     addLog(
       state,
       `🎲 ${attacker.name} attacca ${TERRITORY_BY_ID[toId].name} da ${TERRITORY_BY_ID[fromId].name} (${attackerDice.join('-')} vs ${defenderDice.join('-')}): -${attackerLosses} att, -${defenderLosses} dif.`,
@@ -718,7 +804,7 @@ export function applyAction(
       if (state.phase !== 'REINFORCE') {
         return { state: prevState, error: 'Non sei nella fase Rinforzi.' };
       }
-      if (player.cards.length >= 5) {
+      if (hasMandatoryTris(state, player)) {
         return {
           state: prevState,
           error: 'Hai 5 o più carte: devi prima giocare un tris dal pannello Carte!',
@@ -728,14 +814,15 @@ export function applyAction(
       if (!t || t.ownerId !== player.id) {
         return { state: prevState, error: 'Puoi rinforzare solo i tuoi quartieri.' };
       }
-      const amt = Math.max(1, Math.min(Math.floor(action.amount), state.reinforcementsLeft));
-      if (amt <= 0) {
+      if (state.reinforcementsLeft <= 0) {
         return { state: prevState, error: 'Nessun rinforzo disponibile.' };
       }
+      const amt = sanitizeInt(action.amount, 1, state.reinforcementsLeft);
       t.armies += amt;
       state.reinforcementsLeft -= amt;
       if (state.reinforcementsLeft === 0) {
         state.phase = 'ATTACK';
+        state.midTurnReinforce = false;
         addLog(state, `${player.name} completa i rinforzi. Fase Attacco!`, 'info');
       }
       checkAnyVictory(state);
@@ -789,15 +876,39 @@ export function applyAction(
         return { state: prevState, error: 'Servono almeno 2 armate per attaccare.' };
       }
 
-      let safety = 0;
+      const defender = state.players.find((p) => p.id === toState.ownerId);
+      let rolls = 0;
+      let totalAttLosses = 0;
+      let totalDefLosses = 0;
+      let lastEv: CombatEvent | null = null;
       while (
         state.territories[action.fromId].armies >= 2 &&
         state.territories[action.toId].ownerId !== player.id &&
         state.phase === 'ATTACK' &&
-        safety < 120
+        rolls < 120
       ) {
-        executeSingleRoll(state, player, action.fromId, action.toId, undefined, rng);
-        safety++;
+        const ev = executeSingleRoll(state, player, action.fromId, action.toId, undefined, rng, true);
+        totalAttLosses += ev.attackerLosses;
+        totalDefLosses += ev.defenderLosses;
+        lastEv = ev;
+        rolls++;
+      }
+
+      if (lastEv) {
+        lastEv.blitzRolls = rolls;
+        lastEv.totalAttackerLosses = totalAttLosses;
+        lastEv.totalDefenderLosses = totalDefLosses;
+        state.lastCombat = lastEv;
+
+        if (!defender?.eliminated) {
+          addLog(
+            state,
+            lastEv.conquered
+              ? `🔥 ${player.name} conquista ${TERRITORY_BY_ID[action.toId].name} con un Blitz (${rolls} ${rolls === 1 ? 'lancio' : 'lanci'}, -${totalAttLosses} att / -${totalDefLosses} dif)!`
+              : `🔥 Blitz di ${player.name} su ${TERRITORY_BY_ID[action.toId].name} respinto (${rolls} ${rolls === 1 ? 'lancio' : 'lanci'}, -${totalAttLosses} att / -${totalDefLosses} dif).`,
+            lastEv.conquered ? 'conquest' : 'battle',
+          );
+        }
       }
       return { state };
     }
@@ -809,15 +920,13 @@ export function applyAction(
       }
       const totalAvailable =
         state.territories[pending.fromId].armies + state.territories[pending.toId].armies - 1;
-      const desiredInTarget = Math.max(
-        pending.minMove,
-        Math.min(Math.floor(action.amount), totalAvailable),
-      );
+      const desiredInTarget = sanitizeInt(action.amount, pending.minMove, totalAvailable);
       const delta = desiredInTarget - state.territories[pending.toId].armies;
       state.territories[pending.fromId].armies -= delta;
       state.territories[pending.toId].armies += delta;
       state.pendingConquest = null;
       checkAnyVictory(state);
+      triggerForcedCardTradeIfNeeded(state, player);
       return { state };
     }
 
@@ -842,7 +951,7 @@ export function applyAction(
       if (maxMovable < 1) {
         return { state: prevState, error: 'Devi lasciare almeno 1 armata nel quartiere di partenza.' };
       }
-      const amount = Math.max(1, Math.min(Math.floor(action.amount), maxMovable));
+      const amount = sanitizeInt(action.amount, 1, maxMovable);
       fromState.armies -= amount;
       toState.armies += amount;
       state.fortifiedThisTurn = true;
@@ -856,8 +965,16 @@ export function applyAction(
     }
 
     case 'END_TURN': {
-      if (state.phase === 'REINFORCE' && state.reinforcementsLeft > 0) {
-        return { state: prevState, error: 'Devi prima piazzare tutti i tuoi rinforzi.' };
+      if (
+        state.phase === 'REINFORCE' &&
+        (state.reinforcementsLeft > 0 || hasMandatoryTris(state, player))
+      ) {
+        return {
+          state: prevState,
+          error: hasMandatoryTris(state, player)
+            ? 'Devi prima giocare un Tris dal pannello Carte!'
+            : 'Devi prima piazzare tutti i tuoi rinforzi.',
+        };
       }
       advanceTurn(state, rng);
       return { state };
@@ -874,6 +991,7 @@ export function sanitizeStateForPlayer(state: GameState, viewerPlayerId: string 
     currentPlayerIndex: state.currentPlayerIndex,
     phase: state.phase,
     reinforcementsLeft: state.reinforcementsLeft,
+    midTurnReinforce: Boolean(state.midTurnReinforce),
     conqueredThisTurn: state.conqueredThisTurn,
     fortifiedThisTurn: state.fortifiedThisTurn,
     territories: state.territories,
@@ -891,9 +1009,11 @@ export function sanitizeStateForPlayer(state: GameState, viewerPlayerId: string 
         name: p.name,
         color: p.color,
         isBot: p.isBot,
+        botTakeover: Boolean(p.botTakeover),
         isHost: p.isHost,
         connected: p.connected,
         eliminated: p.eliminated,
+        eliminatedBy: p.eliminatedBy ?? null,
         cardCount: p.cards.length,
         missionId: isSelf || revealAll ? p.missionId : null,
         cards: isSelf ? p.cards : [],
@@ -902,11 +1022,11 @@ export function sanitizeStateForPlayer(state: GameState, viewerPlayerId: string 
   };
 }
 
-// Fast tactical Bot AI so players can fill empty seats or play solo against AI
+// Fast tactical Bot AI (works for native Bots AND Host-enabled Bot Takeover for offline players)
 export function computeBotAction(state: GameState): PlayerAction | null {
   if (state.phase === 'GAME_OVER') return null;
   const bot = state.players[state.currentPlayerIndex];
-  if (!bot || !bot.isBot || bot.eliminated) return null;
+  if (!bot || !isAiControlled(bot) || bot.eliminated) return null;
 
   if (state.pendingConquest) {
     const { fromId, maxMove, minMove } = state.pendingConquest;
@@ -919,39 +1039,59 @@ export function computeBotAction(state: GameState): PlayerAction | null {
   }
 
   const owned = getPlayerTerritories(state, bot.id);
+  if (owned.length === 0) return { type: 'END_TURN' };
   const ownedSet = new Set(owned);
 
   if (state.phase === 'REINFORCE') {
     const tris = findBestTris(bot.cards, ownedSet);
-    if (tris && (bot.cards.length >= 5 || bot.cards.length >= 3)) {
+    if (tris && bot.cards.length >= 3) {
       return { type: 'TRADE_CARDS', cardIds: tris };
     }
-    // Reinforce border territories facing weakest enemies
+    if (state.reinforcementsLeft <= 0) {
+      return { type: 'END_TURN' };
+    }
+
+    // Score border territories: prioritize almost-completed continents and weakest enemy neighbors
     const borders = owned.filter((id) =>
       TERRITORY_BY_ID[id].neighbors.some((n) => state.territories[n].ownerId !== bot.id),
     );
     const candidates = borders.length > 0 ? borders : owned;
+
+    const zoneCompletion = new Map<ZoneId, number>();
+    for (const z of ZONES) {
+      const zIds = ZONE_TERRITORIES[z.id];
+      const mine = zIds.filter((tid) => ownedSet.has(tid)).length;
+      zoneCompletion.set(z.id, mine / zIds.length);
+    }
+
     candidates.sort((a, b) => {
-      const aWeakestEnemy = Math.min(
-        ...TERRITORY_BY_ID[a].neighbors
-          .filter((n) => state.territories[n].ownerId !== bot.id)
-          .map((n) => state.territories[n].armies),
-        99,
-      );
-      const bWeakestEnemy = Math.min(
-        ...TERRITORY_BY_ID[b].neighbors
-          .filter((n) => state.territories[n].ownerId !== bot.id)
-          .map((n) => state.territories[n].armies),
-        99,
-      );
-      return aWeakestEnemy - bWeakestEnemy;
+      const scoreTerritory = (tid: string) => {
+        const enemyNeighbors = TERRITORY_BY_ID[tid].neighbors.filter(
+          (n) => state.territories[n].ownerId !== bot.id,
+        );
+        const weakestEnemy = Math.min(
+          ...enemyNeighbors.map((n) => state.territories[n].armies),
+          99,
+        );
+        const zBonus = Math.max(
+          ...enemyNeighbors.map((n) => {
+            const z = TERRITORY_BY_ID[n].zone;
+            const comp = zoneCompletion.get(z) ?? 0;
+            return comp >= 0.5 && comp < 1 ? comp * 6 : 0;
+          }),
+          0,
+        );
+        return weakestEnemy - zBonus;
+      };
+      return scoreTerritory(a) - scoreTerritory(b);
     });
+
     const target = candidates[0];
     return { type: 'PLACE_ARMIES', territoryId: target, amount: state.reinforcementsLeft };
   }
 
   if (state.phase === 'ATTACK') {
-    let bestAttack: { fromId: string; toId: string; advantage: number } | null = null;
+    let bestAttack: { fromId: string; toId: string; score: number } | null = null;
     for (const id of owned) {
       const myArmies = state.territories[id].armies;
       if (myArmies < 3) continue;
@@ -960,8 +1100,11 @@ export function computeBotAction(state: GameState): PlayerAction | null {
         if (enemy.ownerId === bot.id) continue;
         const advantage = myArmies - enemy.armies;
         if (advantage >= 2 || (myArmies >= 4 && advantage >= 1)) {
-          if (!bestAttack || advantage > bestAttack.advantage) {
-            bestAttack = { fromId: id, toId: n, advantage };
+          // Small bonus if conquering guarantees the turn card when none conquered yet
+          const cardUrgency = state.conqueredThisTurn ? 0 : 1.5;
+          const score = advantage + cardUrgency;
+          if (!bestAttack || score > bestAttack.score) {
+            bestAttack = { fromId: id, toId: n, score };
           }
         }
       }

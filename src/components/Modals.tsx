@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   Award,
+  Bot,
   Check,
   Copy,
   Play,
@@ -8,6 +10,7 @@ import {
   Shield,
   Sparkles,
   Swords,
+  UserCheck,
   Users,
   Wand2,
   X,
@@ -301,6 +304,14 @@ export const CardsModal: React.FC<CardsModalProps> = ({
         <span>⭐+2 uguali = +12</span>
       </div>
 
+      {me && me.cards.length >= 5 && canTradeNow && (
+        <div className="alert-banner" role="alert">
+          <span>
+            Hai {me.cards.length} carte: devi giocare un Tris prima di piazzare le armate!
+          </span>
+        </div>
+      )}
+
       {bestTris && (
         <button
           type="button"
@@ -384,6 +395,16 @@ export const MissionModal: React.FC<MissionModalProps> = ({ open, onClose, me, g
   const mission = me?.missionId ? MISSION_BY_ID[me.missionId] : null;
   const owned = me ? getPlayerTerritories(game, me.id) : [];
   const controlledZones = me ? getControlledZones(game, me.id) : [];
+  const controlledSet = new Set(controlledZones);
+  const twoArmiesCount = owned.filter((id) => (game.territories[id]?.armies ?? 0) >= 2).length;
+
+  const targetPlayer =
+    mission?.type === 'eliminate_color' && mission.targetColor
+      ? game.players.find((p) => p.color === mission.targetColor)
+      : null;
+  const eliminatedByOther = Boolean(
+    targetPlayer && targetPlayer.eliminated && targetPlayer.eliminatedBy !== me?.id,
+  );
 
   return (
     <NativeModal open={open} onClose={onClose} title="Carta Obiettivo Segreto" id="mission-modal">
@@ -395,6 +416,52 @@ export const MissionModal: React.FC<MissionModalProps> = ({ open, onClose, me, g
           </div>
           <h2 className="mission-heading">{mission.title}</h2>
           <p className="mission-desc">{mission.description}</p>
+
+          {mission.type === 'zones' && mission.requiredZones && (
+            <ul className="mission-zones-checklist" role="list">
+              {mission.requiredZones.map((zid) => {
+                const done = controlledSet.has(zid);
+                return (
+                  <li key={zid} className={done ? 'is-done' : ''}>
+                    <span>{done ? '✅' : '⬜'}</span>
+                    <span>{ZONE_BY_ID[zid].name}</span>
+                  </li>
+                );
+              })}
+              {mission.plusExtraZone && (
+                <li
+                  className={
+                    controlledZones.length >= mission.requiredZones.length + 1 ? 'is-done' : ''
+                  }
+                >
+                  <span>
+                    {controlledZones.length >= mission.requiredZones.length + 1 ? '✅' : '⬜'}
+                  </span>
+                  <span>+ 1 altro continente a scelta</span>
+                </li>
+              )}
+            </ul>
+          )}
+
+          {mission.type === 'territories_two_armies' && (
+            <p className="mission-sub-status">
+              Territori presidiati con ≥2 armate:{' '}
+              <strong>
+                {twoArmiesCount} / {mission.minTerritories ?? 18}
+              </strong>
+            </p>
+          )}
+
+          {eliminatedByOther && (
+            <div className="alert-banner" role="status">
+              <span>
+                Il bersaglio è stato eliminato da un altro giocatore: il tuo obiettivo diventa
+                conquistare {mission.minTerritories ?? 24} territori ({owned.length}/
+                {mission.minTerritories ?? 24})!
+              </span>
+            </div>
+          )}
+
           <div className="mission-progress">
             <span>
               I tuoi territori: <strong>{owned.length} / 42</strong>
@@ -429,7 +496,7 @@ export const ZonesModal: React.FC<ZonesModalProps> = ({ open, onClose, game }) =
         Controlla tutti i territori di un continente (Cagliari, Quartu, Sestu, Quartucciu,
         Capoterra o Costa Sud-Est / Villasimius) all’inizio del turno per ottenere le armate bonus:
       </p>
-      <ul className="zones-list">
+      <ul className="zones-list" role="list">
         {ZONES.map((z) => {
           const tids = ZONE_TERRITORIES[z.id];
           const firstOwner = game.territories[tids[0]]?.ownerId;
@@ -469,6 +536,9 @@ interface LogAndPlayersModalProps {
   game: ClientGameView;
   roomCode: string;
   isOnline: boolean;
+  isHost: boolean;
+  myPlayerId: string;
+  onToggleBotTakeover?: (playerId: string) => void;
   onLeave: () => void;
 }
 
@@ -478,9 +548,17 @@ export const RoomInfoModal: React.FC<LogAndPlayersModalProps> = ({
   game,
   roomCode,
   isOnline,
+  isHost,
+  myPlayerId,
+  onToggleBotTakeover,
   onLeave,
 }) => {
   const [copied, setCopied] = useState(false);
+  const [confirmLeave, setConfirmLeave] = useState(false);
+
+  useEffect(() => {
+    if (!open) setConfirmLeave(false);
+  }, [open]);
 
   const shareUrl = `${window.location.origin}${window.location.pathname}?room=${roomCode}`;
 
@@ -512,11 +590,19 @@ export const RoomInfoModal: React.FC<LogAndPlayersModalProps> = ({
       <h2 className="section-mini-title">
         <Users size={16} aria-hidden="true" /> Classifica Giocatori
       </h2>
-      <ul className="players-score-list">
+      <ul className="players-score-list" role="list">
         {game.players.map((p, idx) => {
           const terrs = getPlayerTerritories(game, p.id);
           const armies = terrs.reduce((sum, id) => sum + (game.territories[id]?.armies ?? 0), 0);
           const isTurn = idx === game.currentPlayerIndex && game.phase !== 'GAME_OVER';
+          const canHostToggleBot =
+            isHost &&
+            Boolean(onToggleBotTakeover) &&
+            !p.isBot &&
+            !p.eliminated &&
+            p.id !== myPlayerId &&
+            game.phase !== 'GAME_OVER';
+
           return (
             <li
               key={p.id}
@@ -529,18 +615,42 @@ export const RoomInfoModal: React.FC<LogAndPlayersModalProps> = ({
               />
               <div className="score-name">
                 <strong>
-                  {p.name} {p.isBot ? '(Bot)' : ''}
+                  {p.name}{' '}
+                  {p.isBot ? '(Bot)' : p.botTakeover ? '(Bot IA temp.)' : ''}
                 </strong>
                 <span>
                   {p.eliminated
                     ? 'Eliminato'
-                    : `${terrs.length} quartieri · ${armies} armate · ${p.cardCount} carte`}
+                    : `${terrs.length} territori · ${armies} armate · ${p.cardCount} carte`}
                 </span>
               </div>
+              {canHostToggleBot && (
+                <button
+                  type="button"
+                  className={`bot-takeover-btn ${p.botTakeover ? 'active' : !p.connected ? 'urgent' : ''}`}
+                  onClick={() => onToggleBotTakeover?.(p.id)}
+                  aria-label={
+                    p.botTakeover
+                      ? `Restituisci il controllo umano a ${p.name}`
+                      : `Attiva Bot IA al posto di ${p.name}`
+                  }
+                >
+                  {p.botTakeover ? (
+                    <>
+                      <UserCheck size={14} aria-hidden="true" /> Umano
+                    </>
+                  ) : (
+                    <>
+                      <Bot size={14} aria-hidden="true" /> Bot
+                    </>
+                  )}
+                </button>
+              )}
               {isOnline && !p.isBot && (
                 <span
                   className={`conn-dot ${p.connected ? 'on' : 'off'}`}
                   title={p.connected ? 'Online' : 'Disconnesso'}
+                  aria-label={p.connected ? 'Online' : 'Disconnesso'}
                 />
               )}
             </li>
@@ -548,10 +658,17 @@ export const RoomInfoModal: React.FC<LogAndPlayersModalProps> = ({
         })}
       </ul>
 
+      {isHost && isOnline && (
+        <p className="modal-hint">
+          Se un amico si disconnette durante la partita, tocca <strong>Bot</strong> accanto al suo
+          nome per non bloccare il turno. Appena si riconnette, riprenderà subito il controllo!
+        </p>
+      )}
+
       <h2 className="section-mini-title">
         <ScrollText size={16} aria-hidden="true" /> Ultime Mosse
       </h2>
-      <ul className="event-log-list">
+      <ul className="event-log-list" role="list">
         {game.log.slice(0, 14).map((entry) => (
           <li key={entry.id} className={`log-item log-${entry.tone}`}>
             {entry.text}
@@ -560,9 +677,34 @@ export const RoomInfoModal: React.FC<LogAndPlayersModalProps> = ({
       </ul>
 
       <div className="modal-actions-end">
-        <button type="button" className="btn-danger" onClick={onLeave}>
-          Esci dalla partita
-        </button>
+        {confirmLeave ? (
+          <div className="leave-confirm-box">
+            <div className="leave-confirm-msg">
+              <AlertTriangle size={16} aria-hidden="true" />
+              <span>
+                {isHost && isOnline
+                  ? "Sei l'Host: uscire chiuderà la partita per tutti i giocatori."
+                  : 'Vuoi davvero uscire dalla partita in corso?'}
+              </span>
+            </div>
+            <div className="dock-btn-row">
+              <button
+                type="button"
+                className="btn-secondary flex-1"
+                onClick={() => setConfirmLeave(false)}
+              >
+                Annulla
+              </button>
+              <button type="button" className="btn-danger flex-1" onClick={onLeave}>
+                Conferma Uscita
+              </button>
+            </div>
+          </div>
+        ) : (
+          <button type="button" className="btn-danger" onClick={() => setConfirmLeave(true)}>
+            Esci dalla partita
+          </button>
+        )}
       </div>
     </NativeModal>
   );

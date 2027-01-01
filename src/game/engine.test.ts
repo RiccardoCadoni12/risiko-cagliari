@@ -1,14 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { TERRITORIES, TERRITORY_BY_ID, ZONES, ZONE_TERRITORIES } from '../data/cagliariMap';
+import { SEA_LINKS, TERRITORIES, TERRITORY_BY_ID, ZONES, ZONE_TERRITORIES } from '../data/cagliariMap';
 import {
   MISSIONS,
   applyAction,
   areConnectedOwned,
   calculateReinforcements,
   checkPlayerMission,
+  computeBotAction,
   createInitialGameState,
   evaluateCardTris,
   getPlayerTerritories,
+  hasMandatoryTris,
   sanitizeStateForPlayer,
 } from './engine';
 import type { LobbyPlayer, TerritoryCard } from './types';
@@ -30,10 +32,12 @@ describe('Metropolitan Cagliari & Costa Sud-Est Map Integrity', () => {
     const totalInZones = ZONES.reduce((sum, z) => sum + ZONE_TERRITORIES[z.id].length, 0);
     expect(totalInZones).toBe(42);
     expect(TERRITORY_BY_ID.genneruxi?.name).toBe('Genneruxi');
+    expect(TERRITORY_BY_ID.villasimius?.name).toContain('Villasimius');
+    expect(TERRITORY_BY_ID.geremeas?.name).toContain('Geremeas');
     expect(MISSIONS.length).toBeGreaterThanOrEqual(16);
   });
 
-  it('has symmetric adjacency with no self-loops and full graph connectivity (Capoterra to Villasimius)', () => {
+  it('has symmetric adjacency, valid sea links, no self-loops, and full graph connectivity (Capoterra to Villasimius)', () => {
     for (const t of TERRITORIES) {
       expect(t.neighbors.length).toBeGreaterThanOrEqual(2);
       for (const n of t.neighbors) {
@@ -45,6 +49,12 @@ describe('Metropolitan Cagliari & Costa Sud-Est Map Integrity', () => {
           `Asymmetric edge: ${t.id} -> ${n} without ${n} -> ${t.id}`,
         ).toContain(t.id);
       }
+    }
+
+    // Verify every rendered SEA_LINK corresponds to an actual symmetric adjacency
+    for (const link of SEA_LINKS) {
+      expect(TERRITORY_BY_ID[link.from]?.neighbors).toContain(link.to);
+      expect(TERRITORY_BY_ID[link.to]?.neighbors).toContain(link.from);
     }
 
     // BFS from Castello should reach all 42 territories including Geremeas, Torre delle Stelle, Solanas & Villasimius
@@ -64,16 +74,18 @@ describe('Metropolitan Cagliari & Costa Sud-Est Map Integrity', () => {
 });
 
 describe('Risiko Grande Cagliari Engine', () => {
-  it('deals 42 territories evenly (10-11 each in 4p) and 1 starter card each, hiding opponent missions', () => {
+  it('deals 42 territories fairly with exact starting army parity (30 in 4p, 35 in 3p, 40 in 2p) and hides opponent missions', () => {
     const state = createInitialGameState(SAMPLE_4_PLAYERS, 'missions', () => 0.42);
     let total = 0;
-    for (const p of state.players) {
-      const count = getPlayerTerritories(state, p.id).length;
-      expect(count).toBeGreaterThanOrEqual(10);
-      expect(count).toBeLessThanOrEqual(11);
-      total += count;
+    state.players.forEach((p, idx) => {
+      const owned = getPlayerTerritories(state, p.id);
+      // Later turn-order players receive the 2 remainder territories (10, 10, 11, 11)
+      expect(owned.length).toBe(idx >= 2 ? 11 : 10);
+      total += owned.length;
+      const totalArmies = owned.reduce((sum, id) => sum + state.territories[id].armies, 0);
+      expect(totalArmies).toBe(30);
       expect(p.cards).toHaveLength(1);
-    }
+    });
     expect(total).toBe(42);
 
     const viewP1 = sanitizeStateForPlayer(state, 'p1');
@@ -84,6 +96,32 @@ describe('Risiko Grande Cagliari Engine', () => {
     expect(p2Other.missionId).toBeNull();
     expect(p2Other.cards).toHaveLength(0);
     expect(p2Other.cardCount).toBe(1);
+
+    // 3-player parity: 14 territories and 35 armies each
+    const state3 = createInitialGameState(SAMPLE_4_PLAYERS.slice(0, 3), 'missions', () => 0.31);
+    for (const p of state3.players) {
+      const owned = getPlayerTerritories(state3, p.id);
+      expect(owned.length).toBe(14);
+      expect(owned.reduce((s, id) => s + state3.territories[id].armies, 0)).toBe(35);
+    }
+
+    // 2-player parity: 21 territories and 40 armies each, never trivial count missions or turn-0 win
+    for (let seed = 1; seed <= 10; seed++) {
+      let s = seed * 0.071;
+      const rng = () => {
+        s = (s * 9301 + 49297) % 233280;
+        return s / 233280;
+      };
+      const state2 = createInitialGameState(SAMPLE_4_PLAYERS.slice(0, 2), 'missions', rng);
+      for (const p of state2.players) {
+        const owned = getPlayerTerritories(state2, p.id);
+        expect(owned.length).toBe(21);
+        expect(owned.reduce((acc, id) => acc + state2.territories[id].armies, 0)).toBe(40);
+        expect(p.missionId).not.toBe('presidio_18');
+        expect(p.missionId).not.toBe('grande_metropoli_24');
+        expect(checkPlayerMission(state2, p)).toBeNull();
+      }
+    }
   });
 
   it('awards continent bonuses when controlling Capoterra (+2), Villasimius (+3), or Quartu (+4)', () => {
@@ -137,6 +175,241 @@ describe('Risiko Grande Cagliari Engine', () => {
     const jollyRes = evaluateCardTris(jollyPair, owned);
     expect(jollyRes.valid).toBe(true);
     expect(jollyRes.baseBonus).toBe(12);
+  });
+
+  it('enforces immediate mid-turn card trade when eliminating a player results in >= 5 cards', () => {
+    let state = createInitialGameState(SAMPLE_4_PLAYERS, 'domination', () => 0.4);
+    const attacker = state.players[state.currentPlayerIndex];
+    const victim = state.players[(state.currentPlayerIndex + 1) % state.players.length];
+    const bystander = state.players[(state.currentPlayerIndex + 2) % state.players.length];
+
+    // Give victim only Marina so conquering Marina eliminates them
+    for (const tid of Object.keys(state.territories)) {
+      if (state.territories[tid].ownerId === victim.id) {
+        state.territories[tid].ownerId = bystander.id;
+      }
+    }
+    state.territories.castello = { ownerId: attacker.id, armies: 6 };
+    state.territories.marina = { ownerId: victim.id, armies: 1 };
+    state.phase = 'ATTACK';
+    state.reinforcementsLeft = 0;
+
+    attacker.cards = [
+      { id: 'c1', territoryId: 'castello', symbol: 'fante', label: 'Castello' },
+      { id: 'c2', territoryId: 'stampace', symbol: 'cavaliere', label: 'Stampace' },
+      { id: 'c3', territoryId: 'villanova', symbol: 'cannone', label: 'Villanova' },
+    ];
+    victim.cards = [
+      { id: 'c4', territoryId: 'genneruxi', symbol: 'fante', label: 'Genneruxi' },
+      { id: 'c5', territoryId: 'marina', symbol: 'cavaliere', label: 'Marina' },
+    ];
+
+    let rollIdx = 0;
+    const riggedRng = () => (rollIdx++ < 3 ? 0.99 : 0.01);
+    let res = applyAction(
+      state,
+      attacker.id,
+      { type: 'ATTACK', fromId: 'castello', toId: 'marina' },
+      riggedRng,
+    );
+    expect(res.error).toBeUndefined();
+    state = res.state;
+    expect(state.players.find((p) => p.id === victim.id)?.eliminated).toBe(true);
+    expect(state.players[state.currentPlayerIndex].cards).toHaveLength(5);
+
+    // Complete pending conquest move -> should force immediate REINFORCE for mandatory tris!
+    if (state.pendingConquest) {
+      res = applyAction(state, attacker.id, { type: 'CONQUEST_MOVE', amount: 3 });
+      expect(res.error).toBeUndefined();
+      state = res.state;
+    }
+
+    expect(state.phase).toBe('REINFORCE');
+    expect(state.midTurnReinforce).toBe(true);
+    expect(hasMandatoryTris(state, state.players[state.currentPlayerIndex])).toBe(true);
+
+    // Cannot skip turn or place armies before trading the mandatory tris
+    expect(applyAction(state, attacker.id, { type: 'END_TURN' }).error).toBeTruthy();
+    expect(
+      applyAction(state, attacker.id, {
+        type: 'PLACE_ARMIES',
+        territoryId: 'castello',
+        amount: 1,
+      }).error,
+    ).toBeTruthy();
+
+    // Trade tris -> receives bonus armies -> places them -> returns to ATTACK in the same turn!
+    res = applyAction(state, attacker.id, {
+      type: 'TRADE_CARDS',
+      cardIds: ['c1', 'c2', 'c3'],
+    });
+    expect(res.error).toBeUndefined();
+    state = res.state;
+    expect(state.reinforcementsLeft).toBeGreaterThanOrEqual(10);
+
+    res = applyAction(state, attacker.id, {
+      type: 'PLACE_ARMIES',
+      territoryId: 'castello',
+      amount: state.reinforcementsLeft,
+    });
+    expect(res.error).toBeUndefined();
+    state = res.state;
+    expect(state.phase).toBe('ATTACK');
+    expect(state.midTurnReinforce).toBe(false);
+    expect(state.conqueredThisTurn).toBe(true);
+  });
+
+  it('sanitizes NaN and out-of-range numeric inputs without corrupting army counts', () => {
+    let state = createInitialGameState(SAMPLE_4_PLAYERS, 'domination', () => 0.5);
+    const active = state.players[state.currentPlayerIndex];
+    const other = state.players[(state.currentPlayerIndex + 1) % state.players.length];
+
+    state.territories.castello = { ownerId: active.id, armies: 5 };
+    state.territories.marina = { ownerId: other.id, armies: 1 };
+    state.territories.stampace = { ownerId: active.id, armies: 4 };
+    state.reinforcementsLeft = 3;
+
+    // NaN in PLACE_ARMIES clamps to 1
+    let res = applyAction(state, active.id, {
+      type: 'PLACE_ARMIES',
+      territoryId: 'castello',
+      amount: Number.NaN,
+    });
+    expect(res.error).toBeUndefined();
+    state = res.state;
+    expect(Number.isFinite(state.territories.castello.armies)).toBe(true);
+    expect(state.territories.castello.armies).toBe(6);
+
+    // Finish reinforce
+    res = applyAction(state, active.id, {
+      type: 'PLACE_ARMIES',
+      territoryId: 'castello',
+      amount: 999,
+    });
+    state = res.state;
+    expect(state.phase).toBe('ATTACK');
+
+    // NaN diceCount in ATTACK falls back cleanly to valid dice
+    let rollIdx = 0;
+    const riggedRng = () => (rollIdx++ < 3 ? 0.99 : 0.01);
+    res = applyAction(
+      state,
+      active.id,
+      { type: 'ATTACK', fromId: 'castello', toId: 'marina', diceCount: Number.NaN },
+      riggedRng,
+    );
+    expect(res.error).toBeUndefined();
+    state = res.state;
+    expect(state.lastCombat?.attackerDice.length).toBeGreaterThanOrEqual(1);
+
+    // NaN in CONQUEST_MOVE clamps cleanly to minMove
+    if (state.pendingConquest) {
+      res = applyAction(state, active.id, { type: 'CONQUEST_MOVE', amount: Number.NaN });
+      expect(res.error).toBeUndefined();
+      state = res.state;
+      expect(Number.isFinite(state.territories.marina.armies)).toBe(true);
+      expect(Number.isFinite(state.territories.castello.armies)).toBe(true);
+    }
+
+    // NaN in FORTIFY clamps cleanly to 1
+    state = applyAction(state, active.id, { type: 'END_ATTACK_PHASE' }).state;
+    res = applyAction(state, active.id, {
+      type: 'FORTIFY',
+      fromId: 'stampace',
+      toId: 'marina',
+      amount: Number.NaN,
+    });
+    expect(res.error).toBeUndefined();
+    expect(Number.isFinite(res.state.territories.stampace.armies)).toBe(true);
+    expect(Number.isFinite(res.state.territories.marina.armies)).toBe(true);
+  });
+
+  it('produces compact Blitz summary metadata without flooding the event log', () => {
+    let state = createInitialGameState(SAMPLE_4_PLAYERS, 'domination', () => 0.4);
+    const active = state.players[state.currentPlayerIndex];
+    const other = state.players[(state.currentPlayerIndex + 1) % state.players.length];
+
+    state.phase = 'ATTACK';
+    state.reinforcementsLeft = 0;
+    state.territories.castello = { ownerId: active.id, armies: 15 };
+    state.territories.marina = { ownerId: other.id, armies: 4 };
+    const initialLogLen = state.log.length;
+
+    let step = 0;
+    const rng = () => (step++ % 6 < 3 ? 0.99 : 0.01);
+    const res = applyAction(
+      state,
+      active.id,
+      { type: 'BLITZ_ATTACK', fromId: 'castello', toId: 'marina' },
+      rng,
+    );
+    expect(res.error).toBeUndefined();
+    state = res.state;
+    expect(state.territories.marina.ownerId).toBe(active.id);
+    expect(state.lastCombat?.blitzRolls).toBeGreaterThanOrEqual(2);
+    expect(state.lastCombat?.totalDefenderLosses).toBe(4);
+    // Only 1 summary log added (instead of 1 per roll)
+    expect(state.log.length).toBeLessThanOrEqual(initialLogLen + 2);
+  });
+
+  it('prioritizes the active turn player when checking simultaneous victory conditions', () => {
+    let state = createInitialGameState(SAMPLE_4_PLAYERS, 'missions', () => 0.25);
+    const active = state.players[state.currentPlayerIndex];
+    const other = state.players[(state.currentPlayerIndex + 1) % state.players.length];
+    const victim = state.players[(state.currentPlayerIndex + 2) % state.players.length];
+
+    // Both active and other would satisfy their mission once victim is eliminated
+    active.missionId = `elimina_${victim.color}`;
+    other.missionId = `elimina_${victim.color}`;
+
+    // Give other 24 territories so fallback triggers when victim dies, and victim only Marina
+    let givenToOther = 0;
+    for (const tid of Object.keys(state.territories)) {
+      if (tid === 'castello') {
+        state.territories[tid] = { ownerId: active.id, armies: 6 };
+      } else if (tid === 'marina') {
+        state.territories[tid] = { ownerId: victim.id, armies: 1 };
+      } else if (givenToOther < 24) {
+        state.territories[tid] = { ownerId: other.id, armies: 2 };
+        givenToOther++;
+      } else {
+        state.territories[tid] = { ownerId: active.id, armies: 2 };
+      }
+    }
+    state.phase = 'ATTACK';
+    state.reinforcementsLeft = 0;
+
+    let rollIdx = 0;
+    const riggedRng = () => (rollIdx++ < 3 ? 0.99 : 0.01);
+    const res = applyAction(
+      state,
+      active.id,
+      { type: 'ATTACK', fromId: 'castello', toId: 'marina' },
+      riggedRng,
+    );
+    expect(res.state.phase).toBe('GAME_OVER');
+    expect(res.state.winnerId).toBe(active.id);
+  });
+
+  it('allows Bot AI takeover to play a complete turn for a disconnected human player without deadlock', () => {
+    let state = createInitialGameState(SAMPLE_4_PLAYERS, 'missions', () => 0.35);
+    const disconnectedPlayer = state.players[state.currentPlayerIndex];
+    disconnectedPlayer.connected = false;
+    disconnectedPlayer.botTakeover = true;
+
+    const startIdx = state.currentPlayerIndex;
+    let steps = 0;
+    while (state.currentPlayerIndex === startIdx && state.phase !== 'GAME_OVER' && steps < 60) {
+      const action = computeBotAction(state);
+      expect(action).not.toBeNull();
+      const res = applyAction(state, disconnectedPlayer.id, action!, () => 0.5);
+      expect(res.error).toBeUndefined();
+      state = res.state;
+      steps++;
+    }
+
+    expect(steps).toBeLessThan(60);
+    expect(state.currentPlayerIndex !== startIdx || state.phase === 'GAME_OVER').toBe(true);
   });
 
   it('runs a complete reinforce -> attack -> conquest -> fortify -> next turn lifecycle', () => {
