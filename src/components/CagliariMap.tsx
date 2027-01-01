@@ -209,7 +209,7 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
       ref={containerRef}
       className="map-stage"
       role="region"
-      aria-label="Mappa interattiva dei 40 territori della Città Metropolitana di Cagliari"
+      aria-label="Mappa interattiva dei 42 territori da Capoterra a Villasimius"
       tabIndex={0}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
@@ -219,7 +219,7 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
     >
       <svg
         className="cagliari-svg"
-        viewBox="24 30 1158 784"
+        viewBox="24 24 1408 796"
         preserveAspectRatio="xMidYMid meet"
         style={{
           transform: `translate3d(${transform.x}px, ${transform.y}px, 0) scale(${transform.scale})`,
@@ -262,11 +262,11 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
           </marker>
         </defs>
 
-        <rect x="-250" y="-250" width="1700" height="1340" fill="url(#sea-grad)" />
+        <rect x="-250" y="-250" width="1950" height="1360" fill="url(#sea-grad)" />
 
         <g opacity="0.16" fill="none" stroke="#9BD0F5" strokeWidth="1.2">
-          <path d="M 180 790 Q 380 700 540 720 T 860 760 T 1160 720" />
-          <path d="M 160 825 Q 390 740 570 765 T 900 800 T 1185 755" />
+          <path d="M 180 790 Q 380 700 540 720 T 940 755 T 1410 740" />
+          <path d="M 160 825 Q 390 740 570 765 T 980 795 T 1430 780" />
           <ellipse cx="148" cy="430" rx="88" ry="105" strokeDasharray="4 6" />
         </g>
 
@@ -285,23 +285,26 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
         <text x="112" y="443" className="sea-label sea-label-small" textAnchor="middle">
           SANTA GILLA
         </text>
-        <text x="964" y="758" className="sea-label sea-label-small" textAnchor="middle">
+        <text x="1030" y="732" className="sea-label sea-label-small" textAnchor="middle">
           MAR TIRRENO
         </text>
 
         {/* Continent / Municipality header labels around outer rim */}
         <g className="continent-rim-labels" pointerEvents="none">
           <text x="142" y="482" textAnchor="middle" className="continent-tag">
-            CAPOTERRA (+3)
+            CAPOTERRA (+2)
           </text>
-          <text x="334" y="44" textAnchor="middle" className="continent-tag">
-            SESTU (+3)
+          <text x="334" y="42" textAnchor="middle" className="continent-tag">
+            SESTU (+2)
           </text>
-          <text x="720" y="54" textAnchor="middle" className="continent-tag">
-            QUARTUCCIU (+3)
+          <text x="720" y="52" textAnchor="middle" className="continent-tag">
+            QUARTUCCIU (+2)
           </text>
-          <text x="1062" y="130" textAnchor="middle" className="continent-tag">
-            QUARTU SANT&apos;ELENA (+5)
+          <text x="1058" y="130" textAnchor="middle" className="continent-tag">
+            QUARTU (+4)
+          </text>
+          <text x="1312" y="340" textAnchor="middle" className="continent-tag">
+            VILLASIMIUS (+3)
           </text>
         </g>
 

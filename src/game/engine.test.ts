@@ -20,19 +20,19 @@ const SAMPLE_4_PLAYERS: LobbyPlayer[] = [
   { id: 'p4', name: 'Grazia', color: 'verde', isBot: false, isHost: false, connected: true, ready: true },
 ];
 
-describe('Metropolitan Cagliari Map Integrity', () => {
-  it('has exactly 40 unique territories across 7 Continents (Cagliari, Quartu, Sestu, Quartucciu, Capoterra)', () => {
-    expect(TERRITORIES).toHaveLength(40);
+describe('Metropolitan Cagliari & Costa Sud-Est Map Integrity', () => {
+  it('has exact classic Risiko count of 42 unique territories across 7 Continents', () => {
+    expect(TERRITORIES).toHaveLength(42);
     expect(ZONES).toHaveLength(7);
     const ids = new Set(TERRITORIES.map((t) => t.id));
-    expect(ids.size).toBe(40);
+    expect(ids.size).toBe(42);
 
     const totalInZones = ZONES.reduce((sum, z) => sum + ZONE_TERRITORIES[z.id].length, 0);
-    expect(totalInZones).toBe(40);
-    expect(MISSIONS.length).toBeGreaterThanOrEqual(14);
+    expect(totalInZones).toBe(42);
+    expect(MISSIONS.length).toBeGreaterThanOrEqual(16);
   });
 
-  it('has symmetric adjacency with no self-loops and full graph connectivity', () => {
+  it('has symmetric adjacency with no self-loops and full graph connectivity (Capoterra to Villasimius)', () => {
     for (const t of TERRITORIES) {
       expect(t.neighbors.length).toBeGreaterThanOrEqual(2);
       for (const n of t.neighbors) {
@@ -46,7 +46,7 @@ describe('Metropolitan Cagliari Map Integrity', () => {
       }
     }
 
-    // BFS from Castello should reach all 40 territories (including Capoterra, Sestu, Quartucciu, Flumini!)
+    // BFS from Castello should reach all 42 territories including Geremeas, Torre delle Stelle, Solanas & Villasimius
     const visited = new Set<string>(['castello']);
     const queue = ['castello'];
     while (queue.length > 0) {
@@ -58,17 +58,22 @@ describe('Metropolitan Cagliari Map Integrity', () => {
         }
       }
     }
-    expect(visited.size).toBe(40);
+    expect(visited.size).toBe(42);
   });
 });
 
 describe('Risiko Grande Cagliari Engine', () => {
-  it('deals 10 territories and 1 starter card each for 4 players and hides secret missions from opponents', () => {
+  it('deals 42 territories evenly (10-11 each in 4p) and 1 starter card each, hiding opponent missions', () => {
     const state = createInitialGameState(SAMPLE_4_PLAYERS, 'missions', () => 0.42);
+    let total = 0;
     for (const p of state.players) {
-      expect(getPlayerTerritories(state, p.id)).toHaveLength(10);
+      const count = getPlayerTerritories(state, p.id).length;
+      expect(count).toBeGreaterThanOrEqual(10);
+      expect(count).toBeLessThanOrEqual(11);
+      total += count;
       expect(p.cards).toHaveLength(1);
     }
+    expect(total).toBe(42);
 
     const viewP1 = sanitizeStateForPlayer(state, 'p1');
     const p1Self = viewP1.players.find((p) => p.id === 'p1')!;
@@ -80,18 +85,22 @@ describe('Risiko Grande Cagliari Engine', () => {
     expect(p2Other.cardCount).toBe(1);
   });
 
-  it('awards continent bonus when controlling all of Capoterra (+3) or Quartu (+5)', () => {
+  it('awards continent bonuses when controlling Capoterra (+2), Villasimius (+3), or Quartu (+4)', () => {
     const state = createInitialGameState(SAMPLE_4_PLAYERS, 'missions', () => 0.3);
     for (const tid of ZONE_TERRITORIES.capoterra) {
+      state.territories[tid].ownerId = 'p1';
+    }
+    for (const tid of ZONE_TERRITORIES.villasimius) {
       state.territories[tid].ownerId = 'p1';
     }
     for (const tid of ZONE_TERRITORIES.quartu) {
       state.territories[tid].ownerId = 'p1';
     }
     const reinf = calculateReinforcements(state, 'p1');
-    expect(reinf.zoneBonuses.some((z) => z.zoneId === 'capoterra' && z.bonus === 3)).toBe(true);
-    expect(reinf.zoneBonuses.some((z) => z.zoneId === 'quartu' && z.bonus === 5)).toBe(true);
-    expect(reinf.total).toBeGreaterThanOrEqual(reinf.base + 8);
+    expect(reinf.zoneBonuses.some((z) => z.zoneId === 'capoterra' && z.bonus === 2)).toBe(true);
+    expect(reinf.zoneBonuses.some((z) => z.zoneId === 'villasimius' && z.bonus === 3)).toBe(true);
+    expect(reinf.zoneBonuses.some((z) => z.zoneId === 'quartu' && z.bonus === 4)).toBe(true);
+    expect(reinf.total).toBeGreaterThanOrEqual(reinf.base + 9);
   });
 
   it('evaluates eliminate_color secret mission accurately', () => {

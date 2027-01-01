@@ -300,9 +300,9 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
           </div>
           <h1 className="home-title">Risiko Cagliari</h1>
           <p className="home-subtitle">
-            Conquista <strong>40 territori</strong> divisi in <strong>7 Continenti</strong>:
-            Cagliari, Quartu Sant’Elena, Sestu, Quartucciu e Capoterra. Partite online fino a 4
-            cellulari.
+            <strong>42 territori</strong> (come il Risiko classico) divisi in{' '}
+            <strong>7 Continenti</strong>: Cagliari, Quartu, Sestu, Quartucciu, Capoterra e la
+            Costa Sud-Est fino a Geremeas e Villasimius.
           </p>
         </header>
 
