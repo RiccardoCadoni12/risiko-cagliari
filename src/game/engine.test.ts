@@ -29,6 +29,7 @@ describe('Metropolitan Cagliari & Costa Sud-Est Map Integrity', () => {
 
     const totalInZones = ZONES.reduce((sum, z) => sum + ZONE_TERRITORIES[z.id].length, 0);
     expect(totalInZones).toBe(42);
+    expect(TERRITORY_BY_ID.genneruxi?.name).toBe('Genneruxi');
     expect(MISSIONS.length).toBeGreaterThanOrEqual(16);
   });
 
