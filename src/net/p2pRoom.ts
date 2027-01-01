@@ -8,6 +8,7 @@ import {
 } from '../game/engine';
 import {
   PLAYER_COLORS,
+  type ChatMessage,
   type ClientToHostMessage,
   type GameMode,
   type GameState,
@@ -28,6 +29,7 @@ const PONG_TIMEOUT_MS = 35_000;
 const HOST_STALE_SWEEP_MS = 15_000;
 const HOST_STALE_TIMEOUT_MS = 60_000;
 const RECONNECT_BACKOFF_MS = [1200, 2200, 3500, 5000, 7500];
+const MAX_CHAT_MESSAGES = 40;
 
 interface PersistedTabSession {
   version: 1;
@@ -38,6 +40,7 @@ interface PersistedTabSession {
   lobbyPlayers: LobbyPlayer[];
   gameState: GameState | null;
   remoteRoom: RoomState | null;
+  chatMessages?: ChatMessage[];
   savedAt: number;
 }
 
@@ -142,6 +145,8 @@ export class RoomManager {
   private lobbyPlayers: LobbyPlayer[] = [];
   private gameState: GameState | null = null;
   private remoteRoom: RoomState | null = null;
+  private chatMessages: ChatMessage[] = [];
+  private nextChatId = 1;
   private restoredFromReload = false;
 
   private botTimer: number | null = null;
@@ -176,6 +181,7 @@ export class RoomManager {
         lobbyPlayers: this.lobbyPlayers,
         gameState: this.gameState,
         remoteRoom: this.remoteRoom,
+        chatMessages: this.chatMessages,
         savedAt: Date.now(),
       };
       sessionStorage.setItem(ACTIVE_SESSION_STORAGE_KEY, JSON.stringify(payload));
@@ -215,6 +221,9 @@ export class RoomManager {
       }
 
       this.restoredFromReload = true;
+      const savedChat = Array.isArray(saved.chatMessages) ? saved.chatMessages.slice(-MAX_CHAT_MESSAGES) : [];
+      this.chatMessages = savedChat;
+      this.nextChatId = savedChat.reduce((max, m) => Math.max(max, m.id), 0) + 1;
 
       if (saved.kind === 'local' && saved.gameState) {
         this.cleanupNetwork();
@@ -251,7 +260,7 @@ export class RoomManager {
           saved.mode || 'missions',
           saved.roomCode,
           0,
-          { lobbyPlayers: restoredLobby, gameState: restoredGame },
+          { lobbyPlayers: restoredLobby, gameState: restoredGame, chatMessages: savedChat },
         );
         return true;
       }
@@ -317,6 +326,7 @@ export class RoomManager {
       mode: this.mode,
       lobbyPlayers: this.lobbyPlayers.map((p) => ({ ...p })),
       game: this.gameState ? sanitizeStateForPlayer(this.gameState, viewerPlayerId) : null,
+      chat: this.chatMessages.map((m) => ({ ...m })),
     };
   }
 
@@ -463,9 +473,32 @@ export class RoomManager {
     this.lobbyPlayers = [];
     this.gameState = null;
     this.remoteRoom = null;
+    this.chatMessages = [];
+    this.nextChatId = 1;
     this.status = 'idle';
     this.error = null;
     this.emit();
+  }
+
+  private appendChatFromPlayer(playerId: string, rawText: string): void {
+    const clean = rawText.trim().slice(0, 160);
+    if (!clean) return;
+    const gamePlayer = this.gameState?.players.find((p) => p.id === playerId);
+    const lobbyPlayer = this.lobbyPlayers.find((p) => p.id === playerId);
+    const playerName = gamePlayer?.name ?? lobbyPlayer?.name ?? this.myName ?? 'Giocatore';
+    const playerColor: PlayerColorId = gamePlayer?.color ?? lobbyPlayer?.color ?? 'rosso';
+    this.chatMessages = [
+      ...this.chatMessages,
+      {
+        id: this.nextChatId++,
+        playerId,
+        playerName,
+        playerColor,
+        text: clean,
+        timestamp: Date.now(),
+      },
+    ].slice(-MAX_CHAT_MESSAGES);
+    this.broadcastState();
   }
 
   private hasActiveConnectionFor(playerId: string): boolean {
@@ -509,7 +542,7 @@ export class RoomManager {
     mode: GameMode = 'missions',
     forcedCode?: string,
     retryCount = 0,
-    restored?: { lobbyPlayers: LobbyPlayer[]; gameState: GameState | null },
+    restored?: { lobbyPlayers: LobbyPlayer[]; gameState: GameState | null; chatMessages?: ChatMessage[] },
   ): void {
     this.cleanupNetwork();
     const cleanName = playerName.trim().slice(0, 18) || 'Giocatore 1';
@@ -521,6 +554,13 @@ export class RoomManager {
     this.roomCode = (forcedCode || generateRoomCode()).toUpperCase();
     this.gameState = restored ? restored.gameState : null;
     this.remoteRoom = null;
+    if (restored?.chatMessages) {
+      this.chatMessages = restored.chatMessages.slice(-MAX_CHAT_MESSAGES);
+      this.nextChatId = this.chatMessages.reduce((m, c) => Math.max(m, c.id), 0) + 1;
+    } else if (!restored) {
+      this.chatMessages = [];
+      this.nextChatId = 1;
+    }
     this.status = restored ? 'reconnecting' : 'connecting';
     this.error = null;
     this.lobbyPlayers =
@@ -604,11 +644,13 @@ export class RoomManager {
           this.emit();
           const snapLobby = this.lobbyPlayers.map((p) => ({ ...p }));
           const snapGame = this.gameState;
+          const snapChat = this.chatMessages.map((m) => ({ ...m }));
           this.hostRetryTimer = window.setTimeout(() => {
             this.hostRetryTimer = null;
             this.hostOnlineRoom(cleanName, mode, forcedCode, retryCount + 1, {
               lobbyPlayers: snapLobby,
               gameState: snapGame,
+              chatMessages: snapChat,
             });
           }, 1200);
           return;
@@ -809,6 +851,11 @@ export class RoomManager {
         target.ready = !target.ready;
         this.broadcastState();
       }
+      return;
+    }
+
+    if (msg.type === 'CHAT') {
+      this.appendChatFromPlayer(msg.playerId, msg.text);
       return;
     }
 
@@ -1113,6 +1160,8 @@ export class RoomManager {
     this.status = 'connected';
     this.error = null;
     this.remoteRoom = null;
+    this.chatMessages = [];
+    this.nextChatId = 1;
     this.restoredFromReload = false;
 
     const totalHumans = Math.max(1, Math.min(4, humanCount));
@@ -1289,6 +1338,27 @@ export class RoomManager {
     }
     this.gameState = res.state;
     this.broadcastState();
+  }
+
+  // === ROOM CHAT ===
+  sendChatMessage(text: string): void {
+    const clean = text.trim().slice(0, 160);
+    if (!clean) return;
+    if (this.kind === 'online-client') {
+      if (!this.hostConn || !this.hostConn.open) {
+        this.error = 'Connessione persa con l’host. Impossibile inviare in chat.';
+        this.emit();
+        return;
+      }
+      this.hostConn.send({
+        type: 'CHAT',
+        playerId: this.myPlayerId,
+        text: clean,
+      } satisfies ClientToHostMessage);
+      return;
+    }
+    const senderId = this.kind === 'local' ? this.getLocalViewerId() : this.myPlayerId;
+    this.appendChatFromPlayer(senderId, clean);
   }
 
   clearError(): void {

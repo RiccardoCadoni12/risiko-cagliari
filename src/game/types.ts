@@ -190,12 +190,22 @@ export interface LobbyPlayer {
   ready: boolean;
 }
 
+export interface ChatMessage {
+  id: number;
+  playerId: string;
+  playerName: string;
+  playerColor: PlayerColorId;
+  text: string;
+  timestamp: number;
+}
+
 export interface RoomState {
   roomCode: string;
   status: 'lobby' | 'playing';
   mode: GameMode;
   lobbyPlayers: LobbyPlayer[];
   game: ClientGameView | null;
+  chat: ChatMessage[];
 }
 
 export type PlayerAction =
@@ -213,6 +223,7 @@ export type ClientToHostMessage =
   | { type: 'SET_COLOR'; playerId: string; color: PlayerColorId }
   | { type: 'TOGGLE_READY'; playerId: string }
   | { type: 'ACTION'; playerId: string; action: PlayerAction }
+  | { type: 'CHAT'; playerId: string; text: string }
   | { type: 'PING'; playerId: string };
 
 export type HostToClientMessage =

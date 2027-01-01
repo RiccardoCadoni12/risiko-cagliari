@@ -9,6 +9,7 @@ import {
   Info,
   Layers,
   MapPin,
+  MessageCircle,
   RefreshCw,
   RotateCcw,
   Shield,
@@ -28,15 +29,17 @@ import {
   hasMandatoryTris,
   isAiControlled,
 } from '../game/engine';
-import { COLOR_BY_ID, type ClientGameView } from '../game/types';
+import { COLOR_BY_ID, type ChatMessage, type ClientGameView } from '../game/types';
 import type { RoomManager, SessionSnapshot } from '../net/p2pRoom';
 import {
   isSoundMuted,
+  playChatPing,
   playReinforcePop,
   setSoundMuted,
   unlockAudio,
 } from '../utils/soundFx';
 import { CagliariMap } from './CagliariMap';
+import { ChatDrawer } from './ChatDrawer';
 import { CombatBanner } from './CombatBanner';
 import {
   CardsModal,
@@ -77,6 +80,12 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
   const [openModal, setOpenModal] = useState<
     'none' | 'briefing' | 'cards' | 'mission' | 'zones' | 'info' | 'victory'
   >(() => (snapshot.restoredFromReload ? 'none' : 'briefing'));
+  const [chatOpen, setChatOpen] = useState(false);
+  const [chatPreview, setChatPreview] = useState<ChatMessage | null>(null);
+  const chatMessages = snapshot.room?.chat ?? [];
+  const [lastReadChatId, setLastReadChatId] = useState<number>(() =>
+    chatMessages.length > 0 ? chatMessages[chatMessages.length - 1].id : 0,
+  );
   const [showCombatToast, setShowCombatToast] = useState(false);
   const [settledCombatId, setSettledCombatId] = useState<number | null>(() =>
     snapshot.restoredFromReload ? (game.lastCombat?.id ?? null) : null,
@@ -85,6 +94,9 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
   const seenGameId = useRef<string>(game.id);
   const seenCardIds = useRef<Set<string> | null>(null);
   const announcedVictoryGameId = useRef<string | null>(null);
+  const seenChatToastId = useRef<number>(
+    chatMessages.length > 0 ? chatMessages[chatMessages.length - 1].id : 0,
+  );
   const seenReinforceId = useRef<number | null>(
     snapshot.restoredFromReload ? (game.lastReinforce?.id ?? null) : null,
   );
@@ -198,6 +210,41 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
       return () => window.clearTimeout(t);
     }
   }, [game.lastReinforce?.id, game.players, snapshot.myPlayerId]);
+
+  // Track unread chat messages and show a brief tappable preview when a friend writes while tendina is closed
+  const latestChatMsg = chatMessages.length > 0 ? chatMessages[chatMessages.length - 1] : null;
+  const unreadChatCount = useMemo(
+    () =>
+      chatOpen
+        ? 0
+        : chatMessages.filter((m) => m.id > lastReadChatId && m.playerId !== snapshot.myPlayerId)
+            .length,
+    [chatOpen, chatMessages, lastReadChatId, snapshot.myPlayerId],
+  );
+
+  useEffect(() => {
+    if (chatOpen && latestChatMsg) {
+      setLastReadChatId(latestChatMsg.id);
+      setChatPreview(null);
+    }
+  }, [chatOpen, latestChatMsg?.id]);
+
+  useEffect(() => {
+    if (!latestChatMsg || latestChatMsg.id <= seenChatToastId.current) return;
+    seenChatToastId.current = latestChatMsg.id;
+    if (latestChatMsg.playerId === snapshot.myPlayerId) {
+      setLastReadChatId(latestChatMsg.id);
+      return;
+    }
+    playChatPing();
+    if (!chatOpen) {
+      setChatPreview(latestChatMsg);
+      const t = window.setTimeout(() => {
+        setChatPreview((cur) => (cur?.id === latestChatMsg.id ? null : cur));
+      }, 3800);
+      return () => window.clearTimeout(t);
+    }
+  }, [latestChatMsg?.id, chatOpen, snapshot.myPlayerId]);
 
   // Detect newly drawn or captured cards for the local viewer and show clear feedback
   useEffect(() => {
@@ -669,6 +716,21 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
 
             <button
               type="button"
+              className={`hud-labeled-btn ${chatOpen ? 'is-chat-open' : ''}`}
+              onClick={() => {
+                unlockAudio();
+                setChatOpen((v) => !v);
+              }}
+              aria-expanded={chatOpen}
+              aria-label={`Apri tendina chat${unreadChatCount > 0 ? ` (${unreadChatCount} nuovi messaggi)` : ''}`}
+            >
+              <MessageCircle size={16} aria-hidden="true" />
+              <span>Chat</span>
+              {unreadChatCount > 0 && <span className="hud-badge">{unreadChatCount}</span>}
+            </button>
+
+            <button
+              type="button"
               className="hud-labeled-btn"
               onClick={() => setOpenModal('mission')}
             >
@@ -775,8 +837,17 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
         )}
       </header>
 
-      {/* MAP STAGE + NON-OVERLAPPING TOP OVERLAYS */}
+      {/* MAP STAGE + SLIDE-DOWN CHAT TENDINA + NON-OVERLAPPING TOP OVERLAYS */}
       <main className="map-area">
+        <ChatDrawer
+          open={chatOpen}
+          messages={chatMessages}
+          myPlayerId={snapshot.myPlayerId}
+          onSend={(text) => manager.sendChatMessage(text)}
+          onClose={() => setChatOpen(false)}
+          variant="board"
+        />
+
         <div className="map-overlays">
           {/* Online reconnect status banner */}
           {showDisconnectedBanner && (
@@ -795,6 +866,24 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
                 <RefreshCw size={13} aria-hidden="true" /> Riprova
               </button>
             </div>
+          )}
+
+          {/* Incoming chat message preview pill (tapping opens the chat tendina) */}
+          {chatPreview && !chatOpen && (
+            <button
+              type="button"
+              className="map-toast chat-preview-toast"
+              style={{ borderLeft: `5px solid ${COLOR_BY_ID[chatPreview.playerColor].fill}` }}
+              onClick={() => {
+                setChatPreview(null);
+                setChatOpen(true);
+              }}
+            >
+              <span className="chat-preview-body">
+                <MessageCircle size={14} aria-hidden="true" />
+                <strong>{chatPreview.playerName}:</strong> {chatPreview.text}
+              </span>
+            </button>
           )}
 
           {/* Other-player reinforcement banner */}

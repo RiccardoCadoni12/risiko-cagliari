@@ -1,10 +1,11 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Bot,
   Check,
   Compass,
   Copy,
   HelpCircle,
+  MessageCircle,
   Play,
   Share2,
   Smartphone,
@@ -25,6 +26,7 @@ import {
   type RoomManager,
   type SessionSnapshot,
 } from '../net/p2pRoom';
+import { ChatDrawer } from './ChatDrawer';
 
 interface LobbyScreenProps {
   snapshot: SessionSnapshot;
@@ -48,9 +50,24 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
   const [localHumans, setLocalHumans] = useState(1);
   const [localBots, setLocalBots] = useState(3);
   const [copied, setCopied] = useState(false);
+  const [lobbyChatOpen, setLobbyChatOpen] = useState(false);
+  const [lastReadLobbyChatId, setLastReadLobbyChatId] = useState(0);
 
   const room = snapshot.room;
   const isHost = snapshot.kind === 'online-host';
+  const lobbyChat = room?.chat ?? [];
+  const latestLobbyChatId = lobbyChat.length > 0 ? lobbyChat[lobbyChat.length - 1].id : 0;
+
+  useEffect(() => {
+    if (lobbyChatOpen && latestLobbyChatId > lastReadLobbyChatId) {
+      setLastReadLobbyChatId(latestLobbyChatId);
+    }
+  }, [lobbyChatOpen, latestLobbyChatId, lastReadLobbyChatId]);
+
+  const lobbyUnreadCount = lobbyChatOpen
+    ? 0
+    : lobbyChat.filter((m) => m.id > lastReadLobbyChatId && m.playerId !== snapshot.myPlayerId)
+        .length;
 
   const shareUrl = useMemo(() => {
     if (!room) return '';
@@ -96,24 +113,48 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
               <Compass size={22} aria-hidden="true" />
               <span>Risiko Cagliari</span>
             </div>
-            <span
-              className={`conn-pill conn-${snapshot.status}`}
-              aria-live="polite"
-            >
-              {snapshot.status === 'connected' ? (
-                <Wifi size={14} aria-hidden="true" />
-              ) : (
-                <WifiOff size={14} aria-hidden="true" />
-              )}
-              {snapshot.status === 'connected'
-                ? 'Online'
-                : snapshot.status === 'connecting'
-                  ? 'Connessione...'
-                  : snapshot.status === 'reconnecting'
-                    ? 'Riconnessione...'
-                    : 'Errore'}
-            </span>
+            <div className="lobby-topbar-right">
+              <button
+                type="button"
+                className={`lobby-chat-btn ${lobbyChatOpen ? 'active' : ''}`}
+                onClick={() => setLobbyChatOpen((v) => !v)}
+                aria-expanded={lobbyChatOpen}
+                aria-label="Apri tendina chat della stanza"
+              >
+                <MessageCircle size={15} aria-hidden="true" />
+                <span>Chat</span>
+                {lobbyUnreadCount > 0 && (
+                  <span className="lobby-chat-badge">{lobbyUnreadCount}</span>
+                )}
+              </button>
+              <span
+                className={`conn-pill conn-${snapshot.status}`}
+                aria-live="polite"
+              >
+                {snapshot.status === 'connected' ? (
+                  <Wifi size={14} aria-hidden="true" />
+                ) : (
+                  <WifiOff size={14} aria-hidden="true" />
+                )}
+                {snapshot.status === 'connected'
+                  ? 'Online'
+                  : snapshot.status === 'connecting'
+                    ? 'Connessione...'
+                    : snapshot.status === 'reconnecting'
+                      ? 'Riconnessione...'
+                      : 'Errore'}
+              </span>
+            </div>
           </header>
+
+          <ChatDrawer
+            open={lobbyChatOpen}
+            messages={lobbyChat}
+            myPlayerId={snapshot.myPlayerId}
+            onSend={(text) => manager.sendChatMessage(text)}
+            onClose={() => setLobbyChatOpen(false)}
+            variant="lobby"
+          />
 
           <section className="room-code-hero" aria-label="Codice invito stanza">
             <span className="eyebrow-label">Codice Stanza Online</span>

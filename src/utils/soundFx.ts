@@ -212,3 +212,30 @@ export function playReinforcePop(): void {
     // ignore
   }
 }
+
+/** Soft notification chime when another player sends a chat message */
+export function playChatPing(): void {
+  const ctx = getContext();
+  if (!ctx) return;
+  try {
+    const now = ctx.currentTime + 0.01;
+    [660, 880].forEach((freq, idx) => {
+      const t = now + idx * 0.07;
+      const osc = ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, t);
+
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.11, t + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+
+      osc.connect(g);
+      g.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.18);
+    });
+  } catch {
+    // ignore
+  }
+}
