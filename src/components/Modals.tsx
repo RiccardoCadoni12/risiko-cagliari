@@ -1,9 +1,22 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Award, Check, Copy, ScrollText, Shield, Sparkles, Swords, Users, X } from 'lucide-react';
-import { TERRITORY_BY_ID, ZONES, ZONE_TERRITORIES } from '../data/cagliariMap';
+import {
+  Award,
+  Check,
+  Copy,
+  Play,
+  ScrollText,
+  Shield,
+  Sparkles,
+  Swords,
+  Users,
+  Wand2,
+  X,
+} from 'lucide-react';
+import { TERRITORY_BY_ID, ZONES, ZONE_BY_ID, ZONE_TERRITORIES } from '../data/cagliariMap';
 import {
   MISSION_BY_ID,
   evaluateCardTris,
+  findBestTris,
   getControlledZones,
   getPlayerTerritories,
 } from '../game/engine';
@@ -12,6 +25,7 @@ import {
   type CardSymbol,
   type ClientGameView,
   type PublicPlayer,
+  type TerritoryCard,
 } from '../game/types';
 
 interface NativeModalProps {
@@ -22,7 +36,6 @@ interface NativeModalProps {
   children: React.ReactNode;
 }
 
-// Native <dialog> component following Modern Web Guidance (showModal, closedby="any" + fallback)
 export const NativeModal: React.FC<NativeModalProps> = ({ open, onClose, title, id, children }) => {
   const ref = useRef<HTMLDialogElement | null>(null);
 
@@ -36,7 +49,6 @@ export const NativeModal: React.FC<NativeModalProps> = ({ open, onClose, title, 
     }
   }, [open]);
 
-  // Progressive enhancement fallback for light dismiss where closedby="any" is unsupported (Safari)
   useEffect(() => {
     const dialog = ref.current;
     if (!dialog || 'closedBy' in HTMLDialogElement.prototype) return;
@@ -91,11 +103,136 @@ export const NativeModal: React.FC<NativeModalProps> = ({ open, onClose, title, 
   );
 };
 
-const SYMBOL_META: Record<CardSymbol, { label: string; emoji: string }> = {
-  fante: { label: 'Fante', emoji: '🛡️' },
-  cavaliere: { label: 'Cavaliere', emoji: '🐎' },
-  cannone: { label: 'Cannone', emoji: '💣' },
-  jolly: { label: 'Jolly', emoji: '⭐' },
+export const SYMBOL_META: Record<CardSymbol, { label: string; emoji: string; accent: string }> = {
+  fante: { label: 'Fante', emoji: '🛡️', accent: '#1B5AA8' },
+  cavaliere: { label: 'Cavaliere', emoji: '🐎', accent: '#1E8254' },
+  cannone: { label: 'Cannone', emoji: '💣', accent: '#C82838' },
+  jolly: { label: 'Jolly', emoji: '⭐', accent: '#D4830A' },
+};
+
+const IllustratedCard: React.FC<{
+  card: TerritoryCard;
+  selected?: boolean;
+  ownsTerritory?: boolean;
+  onClick?: () => void;
+}> = ({ card, selected = false, ownsTerritory = false, onClick }) => {
+  const meta = SYMBOL_META[card.symbol];
+  const terr = card.territoryId ? TERRITORY_BY_ID[card.territoryId] : null;
+  const zone = terr ? ZONE_BY_ID[terr.zone] : null;
+
+  const content = (
+    <>
+      <div
+        className="rcard-top-stripe"
+        style={{ background: zone ? zone.tint : meta.accent }}
+      >
+        <span>{zone ? zone.shortName : 'Carta Speciale'}</span>
+      </div>
+      <div className="rcard-emblem" aria-hidden="true">
+        {meta.emoji}
+      </div>
+      <div className="rcard-symbol">{meta.label}</div>
+      <div className="rcard-name">{card.label}</div>
+      {ownsTerritory && <span className="card-bonus-tag">+2 armate extra</span>}
+    </>
+  );
+
+  if (onClick) {
+    return (
+      <button
+        type="button"
+        className={`risiko-card ${selected ? 'selected' : ''}`}
+        onClick={onClick}
+        aria-pressed={selected}
+      >
+        {content}
+      </button>
+    );
+  }
+  return <div className="risiko-card is-static">{content}</div>;
+};
+
+interface StartBriefingModalProps {
+  open: boolean;
+  onClose: () => void;
+  me: PublicPlayer | undefined;
+  game: ClientGameView;
+}
+
+export const StartBriefingModal: React.FC<StartBriefingModalProps> = ({
+  open,
+  onClose,
+  me,
+  game,
+}) => {
+  const mission = me?.missionId ? MISSION_BY_ID[me.missionId] : null;
+  const myColor = me ? COLOR_BY_ID[me.color] : COLOR_BY_ID.rosso;
+
+  return (
+    <NativeModal open={open} onClose={onClose} title="Pronto alla Battaglia!" id="briefing-modal">
+      {me && (
+        <div className="briefing-player-strip">
+          <span className="player-dot-lg" style={{ background: myColor.fill }} aria-hidden="true" />
+          <div>
+            <strong>{me.name}</strong> — Armate <strong>{myColor.name}</strong>
+          </div>
+        </div>
+      )}
+
+      {mission && (
+        <div className="mission-card-box">
+          <div className="mission-badge">
+            <Award size={18} aria-hidden="true" />
+            <span>La tua Carta Obiettivo Segreto</span>
+          </div>
+          <h2 className="mission-heading">{mission.title}</h2>
+          <p className="mission-desc">{mission.description}</p>
+        </div>
+      )}
+
+      {me && me.cards.length > 0 && (
+        <div className="briefing-card-section">
+          <span className="field-label">La tua Carta Territorio iniziale</span>
+          <div className="briefing-single-card">
+            <IllustratedCard
+              card={me.cards[0]}
+              ownsTerritory={
+                Boolean(me.cards[0].territoryId) &&
+                game.territories[me.cards[0].territoryId!]?.ownerId === me.id
+              }
+            />
+            <p className="modal-hint">
+              Ogni volta che conquisti almeno 1 quartiere nel tuo turno peschi una nuova carta. Con{' '}
+              <strong>3 carte</strong> giochi un <strong>Tris</strong> per ottenere fino a{' '}
+              <strong>+16 armate</strong>!
+            </p>
+          </div>
+        </div>
+      )}
+
+      <div className="briefing-howto">
+        <span className="field-label">Come funziona il turno (3 passi)</span>
+        <ol className="briefing-steps">
+          <li>
+            <strong>1. Rinforzi:</strong> tocca i tuoi quartieri con il segno <strong>+</strong> per
+            piazzare le nuove armate.
+          </li>
+          <li>
+            <strong>2. Attacca:</strong> tocca un tuo quartiere (≥2 armate) oppure direttamente un
+            quartiere nemico confinante, poi premi <strong>Attacca</strong>!
+          </li>
+          <li>
+            <strong>3. Sposta:</strong> fai 1 spostamento opzionale tra tuoi quartieri collegati e
+            passa il turno.
+          </li>
+        </ol>
+      </div>
+
+      <button type="button" className="btn-primary full-width btn-lg" onClick={onClose} autoFocus>
+        <Play size={18} aria-hidden="true" /> Inizia a Giocare
+      </button>
+    </NativeModal>
+  );
 };
 
 interface CardsModalProps {
@@ -136,6 +273,11 @@ export const CardsModal: React.FC<CardsModalProps> = ({
     [selectedCards, ownedSet],
   );
 
+  const bestTris = useMemo(
+    () => (me ? findBestTris(me.cards, ownedSet) : null),
+    [me, ownedSet],
+  );
+
   const toggleCard = (id: string) => {
     setPicked((prev) => {
       if (prev.includes(id)) return prev.filter((x) => x !== id);
@@ -145,16 +287,35 @@ export const CardsModal: React.FC<CardsModalProps> = ({
   };
 
   return (
-    <NativeModal open={open} onClose={onClose} title="Carte Territorio" id="cards-modal">
-      <p className="modal-hint">
-        Combina 3 carte nella fase <strong>Rinforzi</strong>: 3 Cannoni (+4), 3 Fanti (+6), 3
-        Cavalieri (+8), 3 diverse (+10), Jolly + 2 uguali (+12). +2 armate extra per ogni quartiere
-        sulla carta che possiedi!
-      </p>
+    <NativeModal
+      open={open}
+      onClose={onClose}
+      title={`Le tue Carte (${me?.cards.length ?? 0})`}
+      id="cards-modal"
+    >
+      <div className="tris-legend-bar">
+        <span>💣×3 = +4</span>
+        <span>🛡️×3 = +6</span>
+        <span>🐎×3 = +8</span>
+        <span>3 diverse = +10</span>
+        <span>⭐+2 uguali = +12</span>
+      </div>
+
+      {bestTris && (
+        <button
+          type="button"
+          className="btn-secondary full-width"
+          onClick={() => setPicked(bestTris)}
+        >
+          <Wand2 size={16} aria-hidden="true" />
+          Hai un Tris pronto! Tocca per selezionarlo automaticamente
+        </button>
+      )}
 
       {!me || me.cards.length === 0 ? (
         <div className="empty-box">
-          Non hai ancora carte. Conquista almeno un quartiere in un turno per pescarne una!
+          Non hai ancora carte in mano. Conquista almeno un quartiere durante il tuo turno per
+          pescarne una dal mazzo ({game.deckCount} carte nel mazzo)!
         </div>
       ) : (
         <>
@@ -162,22 +323,14 @@ export const CardsModal: React.FC<CardsModalProps> = ({
             {me.cards.map((card) => {
               const isSelected = picked.includes(card.id);
               const ownsTerritory = card.territoryId ? ownedSet.has(card.territoryId) : false;
-              const meta = SYMBOL_META[card.symbol];
               return (
-                <button
+                <IllustratedCard
                   key={card.id}
-                  type="button"
-                  className={`territory-card ${isSelected ? 'selected' : ''}`}
+                  card={card}
+                  selected={isSelected}
+                  ownsTerritory={ownsTerritory}
                   onClick={() => toggleCard(card.id)}
-                  aria-pressed={isSelected}
-                >
-                  <span className="card-emoji" aria-hidden="true">
-                    {meta.emoji}
-                  </span>
-                  <span className="card-symbol">{meta.label}</span>
-                  <span className="card-name">{card.label}</span>
-                  {ownsTerritory && <span className="card-bonus-tag">+2 posseduto</span>}
-                </button>
+                />
               );
             })}
           </div>
@@ -198,13 +351,20 @@ export const CardsModal: React.FC<CardsModalProps> = ({
                   <Sparkles size={18} aria-hidden="true" />
                   {canTradeNow
                     ? `Gioca Tris (${evalResult.label}) — +${evalResult.totalBonus} armate`
-                    : `Tris valido (+${evalResult.totalBonus}) — usabile in fase Rinforzi`}
+                    : `Tris valido (+${evalResult.totalBonus}) — giocabile nella fase 1 (Rinforzi)`}
                 </button>
               ) : (
-                <p className="error-inline">Queste 3 carte non formano un tris valido.</p>
+                <p className="error-inline">
+                  Queste 3 carte non formano un tris valido. Scegli 3 simboli uguali, 3 tutti
+                  diversi, oppure 1 Jolly + 2 uguali.
+                </p>
               )
             ) : (
-              <p className="modal-hint">Seleziona 3 carte ({picked.length}/3 selezionate).</p>
+              <p className="modal-hint">
+                {me.cards.length < 3
+                  ? `Ti servono almeno 3 carte per un Tris (ne hai ${me.cards.length}). Conquista un quartiere nel tuo turno per pescarne una nuova!`
+                  : `Tocca 3 carte per formare un Tris (${picked.length}/3 selezionate).`}
+              </p>
             )}
           </div>
         </>
@@ -226,12 +386,12 @@ export const MissionModal: React.FC<MissionModalProps> = ({ open, onClose, me, g
   const controlledZones = me ? getControlledZones(game, me.id) : [];
 
   return (
-    <NativeModal open={open} onClose={onClose} title="Obiettivo Segreto" id="mission-modal">
+    <NativeModal open={open} onClose={onClose} title="Carta Obiettivo Segreto" id="mission-modal">
       {mission ? (
         <div className="mission-card-box">
           <div className="mission-badge">
             <Award size={20} aria-hidden="true" />
-            <span>Carta Segreta — solo per i tuoi occhi</span>
+            <span>Carta Segreta — solo sul tuo telefono</span>
           </div>
           <h2 className="mission-heading">{mission.title}</h2>
           <p className="mission-desc">{mission.description}</p>
@@ -353,7 +513,10 @@ export const RoomInfoModal: React.FC<LogAndPlayersModalProps> = ({
           const armies = terrs.reduce((sum, id) => sum + (game.territories[id]?.armies ?? 0), 0);
           const isTurn = idx === game.currentPlayerIndex && game.phase !== 'GAME_OVER';
           return (
-            <li key={p.id} className={`score-row ${isTurn ? 'is-turn' : ''} ${p.eliminated ? 'is-out' : ''}`}>
+            <li
+              key={p.id}
+              className={`score-row ${isTurn ? 'is-turn' : ''} ${p.eliminated ? 'is-out' : ''}`}
+            >
               <span
                 className="player-dot"
                 style={{ background: COLOR_BY_ID[p.color].fill }}
@@ -370,7 +533,10 @@ export const RoomInfoModal: React.FC<LogAndPlayersModalProps> = ({
                 </span>
               </div>
               {isOnline && !p.isBot && (
-                <span className={`conn-dot ${p.connected ? 'on' : 'off'}`} title={p.connected ? 'Online' : 'Disconnesso'} />
+                <span
+                  className={`conn-dot ${p.connected ? 'on' : 'off'}`}
+                  title={p.connected ? 'Online' : 'Disconnesso'}
+                />
               )}
             </li>
           );
@@ -408,25 +574,25 @@ export const RulesModal: React.FC<RulesModalProps> = ({ open, onClose }) => (
       <li>
         <Shield size={17} aria-hidden="true" />
         <div>
-          <strong>1. Rinforzi:</strong> All’inizio del turno ricevi armate (minimo 3, oppure 1 ogni
-          3 quartieri posseduti + bonus Zone intere + eventuali Tris di Carte). Tocca i tuoi
-          quartieri sulla mappa per schierarle.
+          <strong>1. Rinforzi:</strong> All’inizio del turno ricevi nuove armate (minimo 3, oppure 1
+          ogni 3 quartieri + bonus Zone intere + eventuali Tris di Carte). Tocca i tuoi quartieri
+          con il segno <strong>+</strong> sulla mappa per schierarle.
         </div>
       </li>
       <li>
         <Swords size={17} aria-hidden="true" />
         <div>
-          <strong>2. Attacco:</strong> Tocca un tuo quartiere con almeno 2 armate, poi tocca un
-          quartiere nemico confinante (o collegato via ponte/mare). Attaccante e difensore lanciano
-          fino a 3 dadi; in caso di parità vince la difesa.
+          <strong>2. Attacco:</strong> Tocca un tuo quartiere con almeno 2 armate (oppure tocca
+          direttamente un quartiere nemico confinante): appariranno i bersagli <strong>⚔️</strong> e
+          il pulsante rosso <strong>Lancia Dadi</strong>. Attacco e difesa tirano fino a 3 dadi; in
+          caso di parità vince la difesa.
         </div>
       </li>
       <li>
         <Award size={17} aria-hidden="true" />
         <div>
-          <strong>3. Spostamento & Carta:</strong> Alla fine puoi fare 1 spostamento strategico tra
-          due tuoi quartieri collegati. Se hai conquistato almeno un quartiere, peschi 1 Carta
-          Territorio!
+          <strong>3. Spostamento & Carte:</strong> Alla fine puoi spostare armate tra due tuoi
+          quartieri collegati. Se hai conquistato almeno 1 quartiere, peschi 1 Carta Territorio!
         </div>
       </li>
     </ol>

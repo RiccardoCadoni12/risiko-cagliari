@@ -64,13 +64,17 @@ describe('Risiko Cagliari Engine', () => {
     const state = createInitialGameState(SAMPLE_4_PLAYERS, 'missions', () => 0.42);
     for (const p of state.players) {
       expect(getPlayerTerritories(state, p.id)).toHaveLength(8);
+      expect(p.cards).toHaveLength(1);
     }
 
     const viewP1 = sanitizeStateForPlayer(state, 'p1');
     const p1Self = viewP1.players.find((p) => p.id === 'p1')!;
     const p2Other = viewP1.players.find((p) => p.id === 'p2')!;
     expect(p1Self.missionId).toBeTruthy();
+    expect(p1Self.cards).toHaveLength(1);
     expect(p2Other.missionId).toBeNull();
+    expect(p2Other.cards).toHaveLength(0);
+    expect(p2Other.cardCount).toBe(1);
   });
 
   it('awards zone bonus when owning all quartieri in Laguna & Santa Gilla', () => {

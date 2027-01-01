@@ -111,26 +111,28 @@ export class RoomManager {
     };
   }
 
+  private getLocalViewerId(): string {
+    if (!this.gameState) return this.myPlayerId;
+    const active = this.gameState.players[this.gameState.currentPlayerIndex];
+    if (active && !active.isBot) return active.id;
+    const firstHuman = this.gameState.players.find((p) => !p.isBot);
+    return firstHuman ? firstHuman.id : this.myPlayerId;
+  }
+
   getSnapshot(): SessionSnapshot {
+    const effectiveViewerId = this.kind === 'local' ? this.getLocalViewerId() : this.myPlayerId;
     let room: RoomState | null = null;
     if (this.kind === 'online-client') {
       room = this.remoteRoom;
     } else if (this.roomCode) {
-      const viewerId =
-        this.kind === 'local' && this.gameState
-          ? this.gameState.players[this.gameState.currentPlayerIndex]?.id ?? this.myPlayerId
-          : this.myPlayerId;
-      room = this.buildRoomStateFor(viewerId);
+      room = this.buildRoomStateFor(effectiveViewerId);
     }
 
     return {
       kind: this.kind,
       status: this.status,
       error: this.error,
-      myPlayerId:
-        this.kind === 'local' && this.gameState
-          ? this.gameState.players[this.gameState.currentPlayerIndex]?.id ?? this.myPlayerId
-          : this.myPlayerId,
+      myPlayerId: effectiveViewerId,
       room,
     };
   }

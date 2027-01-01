@@ -271,6 +271,12 @@ export function createInitialGameState(
   }
 
   const deck = buildDeck(rng);
+  for (const player of players) {
+    const starterCard = deck.pop();
+    if (starterCard) {
+      player.cards = [starterCard];
+    }
+  }
   const firstPlayer = players[0];
   const initialReinf = calculateReinforcements({ territories }, firstPlayer.id).total;
 

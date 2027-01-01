@@ -14,13 +14,20 @@ import {
   Swords,
   Trophy,
   Users,
+  X,
 } from 'lucide-react';
 import { TERRITORY_BY_ID, ZONE_BY_ID } from '../data/cagliariMap';
 import { areConnectedOwned, getPlayerTerritories } from '../game/engine';
 import { COLOR_BY_ID, type ClientGameView } from '../game/types';
 import type { RoomManager, SessionSnapshot } from '../net/p2pRoom';
 import { CagliariMap } from './CagliariMap';
-import { CardsModal, MissionModal, RoomInfoModal, ZonesModal } from './Modals';
+import {
+  CardsModal,
+  MissionModal,
+  RoomInfoModal,
+  StartBriefingModal,
+  ZonesModal,
+} from './Modals';
 
 interface GameBoardProps {
   snapshot: SessionSnapshot;
@@ -28,23 +35,32 @@ interface GameBoardProps {
   manager: RoomManager;
 }
 
-const PHASE_LABEL: Record<ClientGameView['phase'], string> = {
-  REINFORCE: 'Rinforzi',
-  ATTACK: 'Attacco',
-  FORTIFY: 'Spostamento',
-  GAME_OVER: 'Vittoria',
-};
+const PHASE_STEPS: { key: 'REINFORCE' | 'ATTACK' | 'FORTIFY'; num: string; label: string }[] = [
+  { key: 'REINFORCE', num: '1', label: 'Rinforzi' },
+  { key: 'ATTACK', num: '2', label: 'Attacca' },
+  { key: 'FORTIFY', num: '3', label: 'Sposta' },
+];
 
 export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager }) => {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [targetId, setTargetId] = useState<string | null>(null);
   const [placeStep, setPlaceStep] = useState<number>(1);
+  const [diceChoice, setDiceChoice] = useState<number>(3);
   const [moveAmount, setMoveAmount] = useState<number>(1);
+  const [hintMsg, setHintMsg] = useState<string | null>(null);
 
-  const [openModal, setOpenModal] = useState<'none' | 'cards' | 'mission' | 'zones' | 'info'>(
-    'none',
-  );
+  const [openModal, setOpenModal] = useState<
+    'none' | 'briefing' | 'cards' | 'mission' | 'zones' | 'info'
+  >('briefing');
   const [showCombatToast, setShowCombatToast] = useState(false);
+
+  const seenGameId = useRef<string>(game.id);
+  useEffect(() => {
+    if (seenGameId.current !== game.id) {
+      seenGameId.current = game.id;
+      setOpenModal('briefing');
+    }
+  }, [game.id]);
 
   const currentPlayer = game.players[game.currentPlayerIndex];
   const isMyTurn =
@@ -56,13 +72,32 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
   const me = game.players.find((p) => p.id === snapshot.myPlayerId);
   const activeColor = currentPlayer ? COLOR_BY_ID[currentPlayer.color] : COLOR_BY_ID.rosso;
 
+  const flashHint = (text: string) => {
+    setHintMsg(text);
+  };
+
+  useEffect(() => {
+    if (!hintMsg) return;
+    const t = window.setTimeout(() => setHintMsg(null), 4000);
+    return () => window.clearTimeout(t);
+  }, [hintMsg]);
+
   // Clear selection when turn or phase changes
   useEffect(() => {
     setSelectedId(null);
     setTargetId(null);
+    setHintMsg(null);
   }, [game.currentPlayerIndex, game.phase]);
 
-  // Vibrate lightly on mobile when it becomes your turn
+  // Keep dice choice clamped to valid attacker dice
+  useEffect(() => {
+    if (selectedId && game.phase === 'ATTACK') {
+      const maxD = Math.min(3, Math.max(1, (game.territories[selectedId]?.armies ?? 2) - 1));
+      setDiceChoice(maxD);
+    }
+  }, [selectedId, game.phase, game.territories]);
+
+  // Light mobile vibration when it becomes your turn
   const prevTurnKey = useRef('');
   useEffect(() => {
     const key = `${game.turnNumber}-${game.currentPlayerIndex}`;
@@ -78,11 +113,11 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
     }
   }, [game.turnNumber, game.currentPlayerIndex, isMyTurn]);
 
-  // Show live dice combat banner whenever lastCombat changes
+  // Live dice combat banner whenever lastCombat changes
   useEffect(() => {
     if (!game.lastCombat) return;
     setShowCombatToast(true);
-    const t = window.setTimeout(() => setShowCombatToast(false), 6500);
+    const t = window.setTimeout(() => setShowCombatToast(false), 7500);
     return () => window.clearTimeout(t);
   }, [game.lastCombat?.id]);
 
@@ -100,7 +135,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
     }
   }, [game.phase, selectedId, targetId, game.territories]);
 
-  // Compute highlight sets for the map
+  // Compute map highlights
   const { selectableIds, targetIds } = useMemo(() => {
     const selectable = new Set<string>();
     const targets = new Set<string>();
@@ -148,16 +183,26 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
     return { selectableIds: selectable, targetIds: targets };
   }, [game, isMyTurn, selectedId, snapshot.myPlayerId]);
 
+  // Attackable neighbor list for quick buttons in the bottom dock
+  const attackableNeighborIds = useMemo(() => {
+    if (game.phase !== 'ATTACK' || !isMyTurn || !selectedId || !selectableIds.has(selectedId)) {
+      return [];
+    }
+    return TERRITORY_BY_ID[selectedId].neighbors.filter(
+      (n) => game.territories[n]?.ownerId !== snapshot.myPlayerId,
+    );
+  }, [game.phase, game.territories, isMyTurn, selectedId, selectableIds, snapshot.myPlayerId]);
+
   const handleSelectTerritory = (tid: string) => {
     if (game.pendingConquest) return;
 
-    // Inspection mode when not your turn
     if (!isMyTurn) {
       setSelectedId((prev) => (prev === tid ? null : tid));
       return;
     }
 
     const ownerId = game.territories[tid]?.ownerId;
+    const tName = TERRITORY_BY_ID[tid]?.shortName ?? tid;
 
     if (game.phase === 'REINFORCE') {
       if (ownerId === snapshot.myPlayerId) {
@@ -165,28 +210,61 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
           setOpenModal('cards');
           return;
         }
-        const amt = placeStep === 99 ? game.reinforcementsLeft : Math.min(placeStep, game.reinforcementsLeft);
+        const amt =
+          placeStep === 99 ? game.reinforcementsLeft : Math.min(placeStep, game.reinforcementsLeft);
         manager.dispatchAction({ type: 'PLACE_ARMIES', territoryId: tid, amount: amt });
         setSelectedId(tid);
       } else {
-        setSelectedId(tid);
+        flashHint(
+          `Fase 1 (Rinforzi): piazza prima le ultime ${game.reinforcementsLeft} armate sui tuoi quartieri con +, poi potrai attaccare!`,
+        );
       }
       return;
     }
 
     if (game.phase === 'ATTACK') {
-      // If tapping a valid enemy target of the selected attacker -> pick target
+      // 1) Tapped a valid enemy target of currently selected attacker
       if (selectedId && targetIds.has(tid)) {
         setTargetId(tid);
         return;
       }
-      // Otherwise if tapping own territory with >= 2 armies -> select attacker
-      if (ownerId === snapshot.myPlayerId && (game.territories[tid]?.armies ?? 0) >= 2) {
+
+      // 2) Tapped own territory
+      if (ownerId === snapshot.myPlayerId) {
+        const armies = game.territories[tid]?.armies ?? 0;
+        if (armies < 2) {
+          flashHint(`${tName} ha solo 1 armata: servono almeno 2 armate per attaccare.`);
+          return;
+        }
+        const enemyNeighbors = TERRITORY_BY_ID[tid].neighbors.filter(
+          (n) => game.territories[n]?.ownerId !== snapshot.myPlayerId,
+        );
+        if (enemyNeighbors.length === 0) {
+          flashHint(`${tName} non confina con nessun quartiere nemico.`);
+          return;
+        }
         setSelectedId(tid);
-        setTargetId(null);
+        // If there is only 1 adjacent enemy, auto-select it so user can attack in 1 tap!
+        setTargetId(enemyNeighbors.length === 1 ? enemyNeighbors[0] : null);
+        return;
+      }
+
+      // 3) Smart reverse-tap: tapped an ENEMY territory directly -> auto-pick strongest bordering own territory!
+      const eligibleSources = TERRITORY_BY_ID[tid].neighbors
+        .filter(
+          (n) =>
+            game.territories[n]?.ownerId === snapshot.myPlayerId &&
+            (game.territories[n]?.armies ?? 0) >= 2,
+        )
+        .sort((a, b) => (game.territories[b]?.armies ?? 0) - (game.territories[a]?.armies ?? 0));
+
+      if (eligibleSources.length > 0) {
+        setSelectedId(eligibleSources[0]);
+        setTargetId(tid);
       } else {
-        setSelectedId(tid);
-        setTargetId(null);
+        flashHint(
+          `Per attaccare ${tName} devi possedere un quartiere confinante con almeno 2 armate.`,
+        );
       }
       return;
     }
@@ -196,17 +274,19 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
         setTargetId(tid);
         return;
       }
-      if (ownerId === snapshot.myPlayerId && (game.territories[tid]?.armies ?? 0) >= 2) {
+      if (ownerId === snapshot.myPlayerId) {
+        if ((game.territories[tid]?.armies ?? 0) < 2) {
+          flashHint(`${tName} ha solo 1 armata (devi lasciarne almeno 1 a presidio).`);
+          return;
+        }
         setSelectedId(tid);
         setTargetId(null);
       } else {
-        setSelectedId(tid);
-        setTargetId(null);
+        flashHint('Fase 3 (Spostamento): puoi spostare armate solo tra tuoi quartieri collegati.');
       }
     }
   };
 
-  // Validate active attack target is still valid (enemy + attacker has >=2 armies)
   const validAttackPair =
     game.phase === 'ATTACK' &&
     isMyTurn &&
@@ -225,6 +305,11 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
     (game.territories[selectedId]?.armies ?? 0) >= 2 &&
     areConnectedOwned(game, snapshot.myPlayerId, selectedId, targetId);
 
+  const maxAttDice =
+    validAttackPair && selectedId
+      ? Math.min(3, Math.max(1, (game.territories[selectedId]?.armies ?? 2) - 1))
+      : 3;
+
   const selectedDef = selectedId ? TERRITORY_BY_ID[selectedId] : null;
   const selectedState = selectedId ? game.territories[selectedId] : null;
   const selectedOwner = selectedState
@@ -236,88 +321,109 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
 
   return (
     <div className="game-shell">
-      {/* TOP HUD BAR */}
-      <header className="game-topbar">
-        <div className="turn-identity">
-          <span
-            className="turn-color-pip"
-            style={{ background: activeColor.fill }}
-            aria-hidden="true"
-          />
-          <div className="turn-text">
-            <div className="turn-player-line">
-              <strong>{currentPlayer?.name}</strong>
-              {isMyTurn && <span className="your-turn-chip">Tocca a te</span>}
+      {/* TOP HUD BAR + CLEAR PHASE STEPPER */}
+      <header className="game-header-wrap">
+        <div className="game-topbar">
+          <div className="turn-identity">
+            <span
+              className="turn-color-pip"
+              style={{ background: activeColor.fill }}
+              aria-hidden="true"
+            />
+            <div className="turn-text">
+              <div className="turn-player-line">
+                <strong>{currentPlayer?.name}</strong>
+                {isMyTurn && <span className="your-turn-chip">Tocca a te</span>}
+              </div>
+              <span className="turn-phase-line">Turno {game.turnNumber}</span>
             </div>
-            <span className="turn-phase-line">
-              Turno {game.turnNumber} · {PHASE_LABEL[game.phase]}
-              {game.phase === 'REINFORCE' ? ` (+${game.reinforcementsLeft})` : ''}
-            </span>
+          </div>
+
+          <div className="topbar-actions">
+            <button
+              type="button"
+              className="hud-labeled-btn"
+              onClick={() => setOpenModal('mission')}
+            >
+              <Award size={16} aria-hidden="true" />
+              <span>Obiettivo</span>
+            </button>
+
+            <button
+              type="button"
+              className={`hud-labeled-btn ${mustTradeCards ? 'pulse-alert' : ''}`}
+              onClick={() => setOpenModal('cards')}
+            >
+              <Sparkles size={16} aria-hidden="true" />
+              <span>Carte</span>
+              <span className="hud-badge">{me?.cards.length ?? 0}</span>
+            </button>
+
+            <button
+              type="button"
+              className="hud-labeled-btn"
+              onClick={() => setOpenModal('zones')}
+            >
+              <Layers size={16} aria-hidden="true" />
+              <span>Zone</span>
+            </button>
+
+            <button
+              type="button"
+              className="hud-labeled-btn"
+              onClick={() => setOpenModal('info')}
+            >
+              <Users size={16} aria-hidden="true" />
+              <span>Info</span>
+            </button>
           </div>
         </div>
 
-        <div className="topbar-actions">
-          <button
-            type="button"
-            className="hud-icon-btn"
-            onClick={() => setOpenModal('mission')}
-            aria-label="Obiettivo segreto"
-            title="Obiettivo"
-          >
-            <Award size={18} aria-hidden="true" />
-          </button>
-
-          <button
-            type="button"
-            className={`hud-icon-btn ${mustTradeCards ? 'pulse-alert' : ''}`}
-            onClick={() => setOpenModal('cards')}
-            aria-label={`Carte territorio (${me?.cards.length ?? 0})`}
-            title="Carte"
-          >
-            <Sparkles size={18} aria-hidden="true" />
-            {(me?.cards.length ?? 0) > 0 && (
-              <span className="hud-badge">{me?.cards.length}</span>
-            )}
-          </button>
-
-          <button
-            type="button"
-            className="hud-icon-btn"
-            onClick={() => setOpenModal('zones')}
-            aria-label="Bonus Zone di Cagliari"
-            title="Zone"
-          >
-            <Layers size={18} aria-hidden="true" />
-          </button>
-
-          <button
-            type="button"
-            className="hud-icon-btn"
-            onClick={() => setOpenModal('info')}
-            aria-label="Stanza, classifica e cronaca"
-            title="Stanza & Log"
-          >
-            <Users size={18} aria-hidden="true" />
-          </button>
-        </div>
+        {/* 3-Step Visual Phase Stepper */}
+        {game.phase !== 'GAME_OVER' && (
+          <div className="phase-stepper" aria-label="Fase del turno">
+            {PHASE_STEPS.map((step) => {
+              const isActive = game.phase === step.key;
+              return (
+                <div key={step.key} className={`phase-step ${isActive ? 'active' : ''}`}>
+                  <span className="phase-num">{step.num}</span>
+                  <span>
+                    {step.label}
+                    {step.key === 'REINFORCE' && isActive ? ` (+${game.reinforcementsLeft})` : ''}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </header>
 
-      {/* FLOATING ERROR TOAST */}
-      {snapshot.error && (
-        <div className="map-toast error-toast" role="alert">
-          <span>{snapshot.error}</span>
-          <button type="button" onClick={() => manager.clearError()} aria-label="Chiudi errore">
-            ×
+      {/* FLOATING ERROR OR HELPFUL HINT TOAST */}
+      {(snapshot.error || hintMsg) && (
+        <div
+          className={`map-toast ${snapshot.error ? 'error-toast' : 'hint-toast'}`}
+          role={snapshot.error ? 'alert' : 'status'}
+        >
+          <span>{snapshot.error || hintMsg}</span>
+          <button
+            type="button"
+            onClick={() => {
+              manager.clearError();
+              setHintMsg(null);
+            }}
+            aria-label="Chiudi avviso"
+          >
+            <X size={16} aria-hidden="true" />
           </button>
         </div>
       )}
 
-      {/* LIVE COMBAT DICE BANNER */}
+      {/* LIVE COMBAT DICE BANNER WITH PAIR-BY-PAIR OUTCOME */}
       {showCombatToast && game.lastCombat && (
         <div className="combat-banner" role="status" aria-live="polite">
           <div className="combat-banner-header">
             <span>
-              <strong>{TERRITORY_BY_ID[game.lastCombat.fromId]?.shortName}</strong> →{' '}
+              <strong>{TERRITORY_BY_ID[game.lastCombat.fromId]?.shortName}</strong> ⚔️{' '}
               <strong>{TERRITORY_BY_ID[game.lastCombat.toId]?.shortName}</strong>
             </span>
             {game.lastCombat.conquered ? (
@@ -331,20 +437,28 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
           <div className="dice-row">
             <div className="dice-group">
               <span className="dice-tag">Att</span>
-              {game.lastCombat.attackerDice.map((d, i) => (
-                <span key={`a-${i}`} className="die die-att">
-                  {d}
-                </span>
-              ))}
+              {game.lastCombat.attackerDice.map((d, i) => {
+                const defDie = game.lastCombat?.defenderDice[i];
+                const won = defDie !== undefined && d > defDie;
+                return (
+                  <span key={`a-${i}`} className={`die die-att ${won ? 'die-win' : ''}`}>
+                    {d}
+                  </span>
+                );
+              })}
             </div>
             <span className="dice-vs">vs</span>
             <div className="dice-group">
               <span className="dice-tag">Dif</span>
-              {game.lastCombat.defenderDice.map((d, i) => (
-                <span key={`d-${i}`} className="die die-def">
-                  {d}
-                </span>
-              ))}
+              {game.lastCombat.defenderDice.map((d, i) => {
+                const attDie = game.lastCombat?.attackerDice[i];
+                const won = attDie !== undefined && d >= attDie;
+                return (
+                  <span key={`d-${i}`} className={`die die-def ${won ? 'die-win' : ''}`}>
+                    {d}
+                  </span>
+                );
+              })}
             </div>
           </div>
         </div>
@@ -353,15 +467,17 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
       {/* INTERACTIVE CAGLIARI MAP */}
       <CagliariMap
         game={game}
+        isMyTurn={isMyTurn}
         selectedId={selectedId}
+        targetId={targetId}
         targetIds={targetIds}
         selectableIds={selectableIds}
         onSelectTerritory={handleSelectTerritory}
       />
 
-      {/* BOTTOM CONTEXTUAL ACTION BAR (ONE-HANDED MOBILE UX) */}
+      {/* BOTTOM CONTEXTUAL ACTION DOCK */}
       <section className="bottom-dock" aria-label="Azioni di gioco">
-        {/* VICTORY STATE */}
+        {/* VICTORY */}
         {game.phase === 'GAME_OVER' && winner ? (
           <div className="victory-dock">
             <div className="victory-row">
@@ -391,7 +507,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
             </div>
           </div>
         ) : game.pendingConquest && isMyTurn ? (
-          /* PENDING CONQUEST TROOP ADVANCE */
+          /* CONQUEST TROOP ADVANCE */
           <div className="dock-stack">
             <div className="dock-info-line">
               <Swords size={16} aria-hidden="true" />
@@ -456,14 +572,14 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
               <div className="waiting-line">
                 <Info size={16} aria-hidden="true" />
                 <span>
-                  Sta giocando <strong>{currentPlayer?.name}</strong> ({PHASE_LABEL[game.phase]}).
-                  Tocca un quartiere per i dettagli.
+                  Sta giocando <strong>{currentPlayer?.name}</strong>. Tocca un quartiere per
+                  vedere chi lo controlla.
                 </span>
               </div>
             )}
           </div>
         ) : game.phase === 'REINFORCE' ? (
-          /* REINFORCE PHASE */
+          /* PHASE 1: REINFORCE */
           <div className="dock-stack">
             {mustTradeCards ? (
               <button
@@ -475,48 +591,61 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
                 Hai {me?.cards.length} carte: gioca un Tris obbligatorio!
               </button>
             ) : (
+              <div className="reinforce-header">
+                <span className="reinforce-prompt">
+                  <Shield size={16} aria-hidden="true" />
+                  Tocca i tuoi quartieri con <strong>+</strong> ({game.reinforcementsLeft} armate)
+                </span>
+                <div className="step-pills" aria-label="Quantità rinforzo per tocco">
+                  {[
+                    { v: 1, label: '+1' },
+                    { v: 3, label: '+3' },
+                    { v: 99, label: 'Tutte' },
+                  ].map((opt) => (
+                    <button
+                      key={opt.v}
+                      type="button"
+                      className={`mini-pill ${placeStep === opt.v ? 'active' : ''}`}
+                      onClick={() => setPlaceStep(opt.v)}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        ) : game.phase === 'ATTACK' ? (
+          /* PHASE 2: ATTACK — SUPER INTUITIVE! */
+          <div className="dock-stack">
+            {validAttackPair && selectedId && targetId ? (
               <>
-                <div className="reinforce-header">
-                  <span className="reinforce-prompt">
-                    <Shield size={16} aria-hidden="true" />
-                    Tocca un tuo quartiere — <strong>{game.reinforcementsLeft}</strong> rimaste
-                  </span>
-                  <div className="step-pills" aria-label="Quantità rinforzo per tocco">
-                    {[
-                      { v: 1, label: '+1' },
-                      { v: 3, label: '+3' },
-                      { v: 99, label: 'Tutte' },
-                    ].map((opt) => (
+                <div className="battle-header-row">
+                  <div className="battle-matchup">
+                    <span className="match-chip att-chip">
+                      {TERRITORY_BY_ID[selectedId].shortName} ({game.territories[selectedId].armies})
+                    </span>
+                    <Swords size={16} className="battle-vs-ico" aria-hidden="true" />
+                    <span className="match-chip def-chip">
+                      {TERRITORY_BY_ID[targetId].shortName} ({game.territories[targetId].armies})
+                    </span>
+                  </div>
+
+                  <div className="dice-picker" aria-label="Numero di dadi d'attacco">
+                    {[1, 2, 3].map((d) => (
                       <button
-                        key={opt.v}
+                        key={d}
                         type="button"
-                        className={`mini-pill ${placeStep === opt.v ? 'active' : ''}`}
-                        onClick={() => setPlaceStep(opt.v)}
+                        disabled={d > maxAttDice}
+                        className={`dice-pick-btn ${Math.min(diceChoice, maxAttDice) === d ? 'active' : ''}`}
+                        onClick={() => setDiceChoice(d)}
                       >
-                        {opt.label}
+                        {d}🎲
                       </button>
                     ))}
                   </div>
                 </div>
-              </>
-            )}
-          </div>
-        ) : game.phase === 'ATTACK' ? (
-          /* ATTACK PHASE */
-          <div className="dock-stack">
-            {validAttackPair && selectedId && targetId ? (
-              <>
-                <div className="battle-matchup">
-                  <span>
-                    <strong>{TERRITORY_BY_ID[selectedId].shortName}</strong> (
-                    {game.territories[selectedId].armies})
-                  </span>
-                  <Swords size={16} className="battle-vs-ico" aria-hidden="true" />
-                  <span>
-                    <strong>{TERRITORY_BY_ID[targetId].shortName}</strong> (
-                    {game.territories[targetId].armies})
-                  </span>
-                </div>
+
                 <div className="dock-btn-row">
                   <button
                     type="button"
@@ -526,14 +655,15 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
                         type: 'ATTACK',
                         fromId: selectedId,
                         toId: targetId,
+                        diceCount: Math.min(diceChoice, maxAttDice),
                       })
                     }
                   >
-                    <Dices size={18} aria-hidden="true" /> Attacca (1 lancio)
+                    <Dices size={18} aria-hidden="true" /> Lancia Dadi
                   </button>
                   <button
                     type="button"
-                    className="btn-primary flex-1"
+                    className="btn-primary"
                     onClick={() =>
                       manager.dispatchAction({
                         type: 'BLITZ_ATTACK',
@@ -542,29 +672,75 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
                       })
                     }
                   >
-                    <Flame size={18} aria-hidden="true" /> Blitz
+                    <Flame size={17} aria-hidden="true" /> Blitz
                   </button>
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    onClick={() => setTargetId(null)}
+                    aria-label="Cambia bersaglio"
+                  >
+                    <X size={17} aria-hidden="true" />
+                  </button>
+                </div>
+              </>
+            ) : selectedId && attackableNeighborIds.length > 0 ? (
+              /* Attacker chosen -> show quick tappable enemy target chips right in the dock! */
+              <>
+                <div className="dock-inline-bar">
+                  <span className="dock-instruction">
+                    Da <strong>{TERRITORY_BY_ID[selectedId].shortName}</strong> (
+                    {game.territories[selectedId].armies}) — scegli chi attaccare:
+                  </span>
+                  <button
+                    type="button"
+                    className="btn-secondary btn-compact"
+                    onClick={() => setSelectedId(null)}
+                  >
+                    Annulla
+                  </button>
+                </div>
+                <div className="target-chips-row">
+                  {attackableNeighborIds.map((nid) => {
+                    const def = TERRITORY_BY_ID[nid];
+                    const st = game.territories[nid];
+                    const enemyPlayer = game.players.find((p) => p.id === st.ownerId);
+                    const col = enemyPlayer ? COLOR_BY_ID[enemyPlayer.color] : COLOR_BY_ID.rosso;
+                    return (
+                      <button
+                        key={nid}
+                        type="button"
+                        className="target-chip-btn"
+                        style={{ '--enemy-col': col.fill } as React.CSSProperties}
+                        onClick={() => setTargetId(nid)}
+                      >
+                        <Swords size={14} aria-hidden="true" />
+                        <span>{def.shortName}</span>
+                        <strong>({st.armies})</strong>
+                      </button>
+                    );
+                  })}
                 </div>
               </>
             ) : (
               <div className="dock-inline-bar">
                 <span className="dock-instruction">
-                  {selectedId && selectableIds.has(selectedId)
-                    ? `Da ${TERRITORY_BY_ID[selectedId].shortName}: tocca un quartiere nemico evidenziato`
-                    : 'Tocca un tuo quartiere (≥2 armate) per attaccare'}
+                  {selectableIds.size > 0
+                    ? 'Tocca un tuo quartiere (≥2 armate) o direttamente un nemico confinante'
+                    : 'Nessun quartiere ha ≥2 armate per attaccare'}
                 </span>
                 <button
                   type="button"
                   className="btn-secondary"
                   onClick={() => manager.dispatchAction({ type: 'END_ATTACK_PHASE' })}
                 >
-                  Spostamento <ArrowRight size={16} aria-hidden="true" />
+                  Fine Attacchi <ArrowRight size={16} aria-hidden="true" />
                 </button>
               </div>
             )}
           </div>
         ) : (
-          /* FORTIFY PHASE */
+          /* PHASE 3: FORTIFY */
           <div className="dock-stack">
             {validFortifyPair && selectedId && targetId ? (
               <>
@@ -621,8 +797,8 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
               <div className="dock-inline-bar">
                 <span className="dock-instruction">
                   {selectedId && selectableIds.has(selectedId)
-                    ? `Da ${TERRITORY_BY_ID[selectedId].shortName}: tocca un tuo quartiere collegato`
-                    : 'Spostamento opzionale tra tuoi quartieri collegati'}
+                    ? `Da ${TERRITORY_BY_ID[selectedId].shortName}: tocca un tuo quartiere con +`
+                    : 'Spostamento opzionale: tocca un tuo quartiere (≥2) o passa'}
                 </span>
                 <button
                   type="button"
@@ -638,6 +814,12 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
       </section>
 
       {/* NATIVE ACCESSIBLE DIALOG MODALS */}
+      <StartBriefingModal
+        open={openModal === 'briefing'}
+        onClose={() => setOpenModal('none')}
+        me={me}
+        game={game}
+      />
       <CardsModal
         open={openModal === 'cards'}
         onClose={() => setOpenModal('none')}

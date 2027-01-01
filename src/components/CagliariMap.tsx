@@ -11,7 +11,9 @@ import { COLOR_BY_ID, type ClientGameView } from '../game/types';
 
 interface CagliariMapProps {
   game: ClientGameView;
+  isMyTurn: boolean;
   selectedId: string | null;
+  targetId: string | null;
   targetIds: Set<string>;
   selectableIds: Set<string>;
   onSelectTerritory: (territoryId: string) => void;
@@ -28,7 +30,9 @@ const MAX_SCALE = 3.2;
 
 export const CagliariMap: React.FC<CagliariMapProps> = ({
   game,
+  isMyTurn,
   selectedId,
+  targetId,
   targetIds,
   selectableIds,
   onSelectTerritory,
@@ -37,7 +41,6 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
   const [transform, setTransform] = useState<Transform>({ x: 0, y: 0, scale: 1 });
   const [showZoneOverlay, setShowZoneOverlay] = useState(false);
 
-  // Pointer tracking for smooth 1-finger pan & 2-finger pinch zoom
   const pointers = useRef<Map<number, { x: number; y: number }>>(new Map());
   const gestureRef = useRef<{
     moved: boolean;
@@ -72,7 +75,6 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
   }, []);
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    // Let zoom buttons work normally
     if ((e.target as HTMLElement).closest('button')) return;
     pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
@@ -159,14 +161,43 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
     return map;
   }, [game.players]);
 
+  const hasFocusTargets =
+    isMyTurn &&
+    (game.phase === 'ATTACK' || game.phase === 'FORTIFY') &&
+    Boolean(selectedId) &&
+    targetIds.size > 0;
+
+  // Planned attack/fortify arrow lines from selected territory to targets
+  const plannedArrows = useMemo(() => {
+    if (!hasFocusTargets || !selectedId) return [];
+    const from = TERRITORY_BY_ID[selectedId];
+    if (!from) return [];
+    const ids = targetId && targetIds.has(targetId) ? [targetId] : Array.from(targetIds);
+    return ids
+      .map((tid) => {
+        const to = TERRITORY_BY_ID[tid];
+        if (!to) return null;
+        return {
+          id: `${selectedId}-${tid}`,
+          x1: from.cx,
+          y1: from.cy - 4,
+          x2: to.cx,
+          y2: to.cy - 4,
+          isActiveTarget: tid === targetId,
+        };
+      })
+      .filter((x): x is NonNullable<typeof x> => Boolean(x));
+  }, [hasFocusTargets, selectedId, targetId, targetIds]);
+
   const lastCombatArrow = useMemo(() => {
+    if (hasFocusTargets) return null;
     const c = game.lastCombat;
     if (!c) return null;
     const from = TERRITORY_BY_ID[c.fromId];
     const to = TERRITORY_BY_ID[c.toId];
     if (!from || !to) return null;
     return { x1: from.cx, y1: from.cy, x2: to.cx, y2: to.cy, conquered: c.conquered };
-  }, [game.lastCombat]);
+  }, [game.lastCombat, hasFocusTargets]);
 
   const handleTerritoryTap = (id: string) => {
     if (gestureRef.current.moved) return;
@@ -216,28 +247,35 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
             markerHeight="5.5"
             orient="auto-start-reverse"
           >
-            <path d="M 0 1 L 10 5 L 0 9 z" fill="#FFE082" />
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#FFFFFF" />
+          </marker>
+          <marker
+            id="attack-arrow-red"
+            viewBox="0 0 10 10"
+            refX="7"
+            refY="5"
+            markerWidth="6"
+            markerHeight="6"
+            orient="auto-start-reverse"
+          >
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#FF3B4E" />
           </marker>
         </defs>
 
-        {/* Sea backdrop: Golfo degli Angeli */}
         <rect x="-200" y="-200" width="1400" height="1220" fill="url(#sea-grad)" />
 
-        {/* Subtle cartographic coastline bathymetry rings */}
         <g opacity="0.16" fill="none" stroke="#9BD0F5" strokeWidth="1.2">
           <path d="M 40 675 Q 240 690 420 650 T 620 795 T 965 675" />
           <path d="M 20 715 Q 260 735 460 690 T 680 830 T 990 710" />
           <ellipse cx="130" cy="455" rx="95" ry="125" strokeDasharray="4 6" />
         </g>
 
-        {/* Stagno di Santa Gilla decorative lagoon tint */}
         <path
           d="M 45 240 Q 150 280 185 390 Q 210 475 268 535 Q 200 570 95 545 Q 35 470 45 240 Z"
           fill="url(#lagoon-grad)"
           opacity="0.55"
         />
 
-        {/* Cartographic Sea Labels */}
         <text x="278" y="706" className="sea-label" textAnchor="middle">
           GOLFO DEGLI ANGELI
         </text>
@@ -251,7 +289,6 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
           MAR TIRRENO
         </text>
 
-        {/* Minimal Compass Rose (bottom-left) */}
         <g transform="translate(86, 738)" opacity="0.48">
           <circle r="28" fill="none" stroke="#D9C8A9" strokeWidth="1" />
           <path d="M 0 -34 L 5 -6 L 0 0 L -5 -6 Z" fill="#F5E9D3" />
@@ -263,7 +300,6 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
           </text>
         </g>
 
-        {/* Sea & Bridge connections */}
         <g className="sea-links">
           {SEA_LINKS.map((link) => {
             const isActive =
@@ -274,8 +310,8 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
                 key={`${link.from}-${link.to}`}
                 d={link.path}
                 fill="none"
-                stroke={isActive ? '#FFE082' : '#C8DFEE'}
-                strokeWidth={isActive ? 4 : 2.2}
+                stroke={isActive ? '#FFFFFF' : '#C8DFEE'}
+                strokeWidth={isActive ? 4.2 : 2.2}
                 strokeDasharray="6 5"
                 opacity={isActive ? 1 : 0.72}
               />
@@ -291,7 +327,18 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
             const zone = ZONE_BY_ID[t.zone];
             const isSelected = selectedId === t.id;
             const isTarget = targetIds.has(t.id);
+            const isChosenTarget = targetId === t.id;
             const isSelectable = selectableIds.has(t.id);
+
+            // Focus-dim non-relevant territories when choosing a target or reinforcing
+            let dimOpacity = 0.9;
+            if (hasFocusTargets) {
+              dimOpacity = isSelected || isTarget ? 1 : 0.36;
+            } else if (isMyTurn && game.phase === 'REINFORCE') {
+              dimOpacity = isSelectable ? 1 : 0.48;
+            } else if (isMyTurn && (game.phase === 'ATTACK' || game.phase === 'FORTIFY')) {
+              dimOpacity = isSelectable ? 0.98 : 0.65;
+            }
 
             const fillColor = showZoneOverlay
               ? zone.tint
@@ -300,12 +347,26 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
                 : '#7F8C8D';
 
             const strokeColor = isSelected
-              ? '#FFF5CC'
-              : isTarget
-                ? '#FFE066'
-                : showZoneOverlay
-                  ? zone.stroke
-                  : '#F6F1E7';
+              ? '#FFFFFF'
+              : isChosenTarget
+                ? '#FF3B4E'
+                : isTarget
+                  ? '#FFFFFF'
+                  : isMyTurn && isSelectable && !hasFocusTargets
+                    ? '#FFF7D6'
+                    : showZoneOverlay
+                      ? zone.stroke
+                      : '#F6F1E7';
+
+            const strokeWidth = isSelected
+              ? 4.6
+              : isChosenTarget
+                ? 4.6
+                : isTarget
+                  ? 3.4
+                  : isMyTurn && isSelectable && !hasFocusTargets
+                    ? 2.8
+                    : 1.6;
 
             return (
               <g
@@ -325,21 +386,21 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
                 <polygon
                   points={polygonToPoints(t.polygon)}
                   fill={fillColor}
-                  fillOpacity={isSelected ? 1 : isTarget ? 0.96 : 0.88}
+                  fillOpacity={dimOpacity}
                   stroke={strokeColor}
-                  strokeWidth={isSelected ? 4 : isTarget ? 3.2 : 1.75}
+                  strokeWidth={strokeWidth}
+                  strokeDasharray={isTarget && !isChosenTarget ? '7 4' : undefined}
                   strokeLinejoin="round"
                   className="territory-poly"
                 />
 
-                {/* Subtle zone color border inner accent when in normal owner view */}
                 {!showZoneOverlay && (
                   <polygon
                     points={polygonToPoints(t.polygon)}
                     fill="none"
                     stroke={zone.tint}
-                    strokeWidth="2.4"
-                    strokeOpacity="0.32"
+                    strokeWidth="2.2"
+                    strokeOpacity={hasFocusTargets && !isSelected && !isTarget ? 0.1 : 0.28}
                     pointerEvents="none"
                   />
                 )}
@@ -348,7 +409,24 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
           })}
         </g>
 
-        {/* Last battle trajectory arrow */}
+        {/* Planned attack/fortify directional arrows */}
+        {plannedArrows.map((arrow) => (
+          <line
+            key={arrow.id}
+            x1={arrow.x1}
+            y1={arrow.y1}
+            x2={arrow.x2}
+            y2={arrow.y2}
+            stroke={arrow.isActiveTarget ? '#FF3B4E' : '#FFFFFF'}
+            strokeWidth={arrow.isActiveTarget ? 4.4 : 2.8}
+            strokeDasharray={arrow.isActiveTarget ? undefined : '7 5'}
+            markerEnd={arrow.isActiveTarget ? 'url(#attack-arrow-red)' : 'url(#attack-arrow)'}
+            pointerEvents="none"
+            opacity={arrow.isActiveTarget ? 1 : 0.85}
+          />
+        ))}
+
+        {/* Last battle arrow */}
         {lastCombatArrow && (
           <line
             x1={lastCombatArrow.x1}
@@ -360,27 +438,39 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
             strokeDasharray="6 4"
             markerEnd="url(#attack-arrow)"
             pointerEvents="none"
-            opacity="0.92"
+            opacity="0.9"
           />
         )}
 
-        {/* Territory Labels & Army Token Badges (drawn on top so never obscured) */}
+        {/* Army Tokens, Labels & High-Contrast Target Badges */}
         <g pointerEvents="none">
           {TERRITORIES.map((t) => {
             const state = game.territories[t.id];
             const ownerColor = state ? playerColorMap.get(state.ownerId) : undefined;
             const isSelected = selectedId === t.id;
             const isTarget = targetIds.has(t.id);
+            const isChosenTarget = targetId === t.id;
+            const isSelectable = selectableIds.has(t.id);
+            const dimmed = hasFocusTargets && !isSelected && !isTarget;
 
             return (
-              <g key={`label-${t.id}`} transform={`translate(${t.cx}, ${t.cy})`}>
-                {/* Army circular token */}
+              <g
+                key={`label-${t.id}`}
+                transform={`translate(${t.cx}, ${t.cy})`}
+                opacity={dimmed ? 0.55 : 1}
+              >
                 <circle
-                  r={isSelected ? 16 : 14}
+                  r={isSelected || isChosenTarget ? 17 : 14.5}
                   cy="-5"
                   fill={ownerColor?.dark ?? '#222'}
-                  stroke={isSelected ? '#FFE066' : isTarget ? '#FFF3B0' : '#F8F4EC'}
-                  strokeWidth={isSelected ? 3 : 2}
+                  stroke={
+                    isChosenTarget
+                      ? '#FF3B4E'
+                      : isSelected || isTarget
+                        ? '#FFFFFF'
+                        : '#F8F4EC'
+                  }
+                  strokeWidth={isSelected || isChosenTarget ? 3.5 : 2}
                 />
                 <text
                   y="-4"
@@ -391,11 +481,49 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
                   {state?.armies ?? 0}
                 </text>
 
-                {/* Neighborhood name pill */}
-                <text y="19" textAnchor="middle" className="territory-name-halo">
+                {/* Crisp floating action marker on attackable/fortifiable targets */}
+                {isTarget && (
+                  <g transform="translate(15, -18)">
+                    <circle
+                      r="11"
+                      fill={game.phase === 'ATTACK' ? '#D62839' : '#1E8254'}
+                      stroke="#FFFFFF"
+                      strokeWidth="2"
+                    />
+                    <text
+                      y="0.5"
+                      textAnchor="middle"
+                      dominantBaseline="central"
+                      fontSize="11"
+                      fill="#FFFFFF"
+                      fontWeight="800"
+                    >
+                      {game.phase === 'ATTACK' ? '⚔' : '+'}
+                    </text>
+                  </g>
+                )}
+
+                {/* Subtle "+" marker during reinforce on owned territories */}
+                {!hasFocusTargets && isMyTurn && game.phase === 'REINFORCE' && isSelectable && (
+                  <g transform="translate(14, -17)">
+                    <circle r="8.5" fill="#1E8254" stroke="#FFFFFF" strokeWidth="1.6" />
+                    <text
+                      y="0.5"
+                      textAnchor="middle"
+                      dominantBaseline="central"
+                      fontSize="11"
+                      fill="#FFFFFF"
+                      fontWeight="800"
+                    >
+                      +
+                    </text>
+                  </g>
+                )}
+
+                <text y="20" textAnchor="middle" className="territory-name-halo">
                   {t.shortName}
                 </text>
-                <text y="19" textAnchor="middle" className="territory-name-text">
+                <text y="20" textAnchor="middle" className="territory-name-text">
                   {t.shortName}
                 </text>
               </g>
@@ -404,7 +532,7 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
         </g>
       </svg>
 
-      {/* Floating Map Controls (touch-friendly >= 44px) */}
+      {/* Floating Map Controls */}
       <div className="map-controls" aria-label="Controlli mappa">
         <button
           type="button"
@@ -443,7 +571,7 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
 
       {showZoneOverlay && (
         <div className="zone-overlay-pill" aria-live="polite">
-          Vista Zone attiva — tocca <Layers size={14} aria-hidden="true" /> per tornare ai giocatori
+          Vista Zone attiva — tocca <Layers size={14} aria-hidden="true" /> per uscire
         </div>
       )}
     </div>
