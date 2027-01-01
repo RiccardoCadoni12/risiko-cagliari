@@ -4,8 +4,8 @@ import {
   SEA_LINKS,
   TERRITORIES,
   TERRITORY_BY_ID,
+  TERRITORY_PATH_BY_ID,
   ZONE_BY_ID,
-  polygonToPoints,
 } from '../data/cagliariMap';
 import { COLOR_BY_ID, type ClientGameView, type ReinforceEvent } from '../game/types';
 
@@ -313,7 +313,7 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
         />
 
         <g aria-hidden="true">
-          <text x="458" y="742" className="sea-label" textAnchor="middle">
+          <text x="418" y="756" className="sea-label" textAnchor="middle">
             GOLFO DEGLI ANGELI
           </text>
           <text x="1034" y="720" className="sea-label sea-label-small" textAnchor="middle">
@@ -321,7 +321,7 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
           </text>
         </g>
 
-        <g transform="translate(306, 764)" opacity="0.44" aria-hidden="true">
+        <g transform="translate(262, 766)" opacity="0.44" aria-hidden="true">
           <circle r="24" fill="none" stroke="#D9C8A9" strokeWidth="1" />
           <path d="M 0 -29 L 4.5 -5 L 0 0 L -4.5 -5 Z" fill="#F5E9D3" />
           <path d="M 0 29 L 4.5 5 L 0 0 L -4.5 5 Z" fill="#9BB6CE" />
@@ -332,7 +332,22 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
           </text>
         </g>
 
-        {/* LAYER 2: TERRITORY POLYGONS */}
+        {/* LAYER 1B: SOFT MEDITERRANEAN SHALLOW-WATER COASTLINE HALO */}
+        <g pointerEvents="none" aria-hidden="true" opacity="0.24">
+          {TERRITORIES.map((t) => (
+            <path
+              key={`coast-${t.id}`}
+              d={TERRITORY_PATH_BY_ID[t.id]}
+              fill="none"
+              stroke="#6BD4F2"
+              strokeWidth="12"
+              strokeLinejoin="round"
+              strokeLinecap="round"
+            />
+          ))}
+        </g>
+
+        {/* LAYER 2: ORGANIC TERRITORY SHAPES */}
         <g filter="url(#land-shadow)">
           {TERRITORIES.map((t) => {
             const state = game.territories[t.id];
@@ -344,6 +359,7 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
             const isChosenTarget = targetId === t.id;
             const isSelectable = selectableIds.has(t.id);
             const isJustReinforced = activeReinforceFx?.territoryId === t.id;
+            const organicPath = TERRITORY_PATH_BY_ID[t.id];
 
             let dimOpacity = 0.93;
             if (hasFocusTargets) {
@@ -384,7 +400,7 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
                     ? 3.4
                     : isMyTurn && isSelectable && !hasFocusTargets
                       ? 2.8
-                      : 1.6;
+                      : 1.7;
 
             return (
               <g
@@ -410,24 +426,26 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
                   }
                 }}
               >
-                <polygon
-                  points={polygonToPoints(t.polygon)}
+                <path
+                  d={organicPath}
                   fill={fillColor}
                   fillOpacity={dimOpacity}
                   stroke={strokeColor}
                   strokeWidth={strokeWidth}
                   strokeDasharray={isTarget && !isChosenTarget ? '7 4' : undefined}
                   strokeLinejoin="round"
+                  strokeLinecap="round"
                   className="territory-poly"
                 />
 
                 {!showZoneOverlay && (
-                  <polygon
-                    points={polygonToPoints(t.polygon)}
+                  <path
+                    d={organicPath}
                     fill="none"
                     stroke={zone.tint}
                     strokeWidth="2.2"
                     strokeOpacity={hasFocusTargets && !isSelected && !isTarget ? 0.1 : 0.28}
+                    strokeLinejoin="round"
                     pointerEvents="none"
                   />
                 )}

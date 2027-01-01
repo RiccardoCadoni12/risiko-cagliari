@@ -791,8 +791,8 @@ export const SEA_LINKS: SeaLink[] = [
     labelX: 18,
     labelY: 412,
     fromAnchor: [16, 534],
-    toAnchor: [120, 336],
-    path: 'M 16 534 Q -14 426 120 336',
+    toAnchor: [118, 316],
+    path: 'M 16 534 Q -14 416 118 316',
   },
   {
     from: 'maddalena_spiaggia',
@@ -803,8 +803,8 @@ export const SEA_LINKS: SeaLink[] = [
     labelX: 98,
     labelY: 462,
     fromAnchor: [94, 518],
-    toAnchor: [132, 354],
-    path: 'M 94 518 Q 102 434 132 354',
+    toAnchor: [126, 344],
+    path: 'M 94 518 Q 100 432 126 344',
   },
   {
     from: 'giorgino_sg',
@@ -814,9 +814,9 @@ export const SEA_LINKS: SeaLink[] = [
     shortLabel: 'S.Gilla↔Marina',
     labelX: 242,
     labelY: 586,
-    fromAnchor: [142, 356],
+    fromAnchor: [148, 356],
     toAnchor: [366, 604],
-    path: 'M 142 356 C 148 538, 224 610, 366 604',
+    path: 'M 148 356 C 154 538, 226 610, 366 604',
   },
   {
     from: 'maddalena_spiaggia',
@@ -847,3 +847,170 @@ export const SEA_LINKS: SeaLink[] = [
 export function polygonToPoints(poly: [number, number][]): string {
   return poly.map(([x, y]) => `${x},${y}`).join(' ');
 }
+
+interface CubicSeg {
+  c1: [number, number];
+  c2: [number, number];
+  end: [number, number];
+}
+
+function hashEdge(ax: number, ay: number, bx: number, by: number, salt: number): number {
+  let h = (Math.imul(ax + 733, 374761393) ^ Math.imul(ay + 911, 668265263)) | 0;
+  h = (h ^ Math.imul(bx + 1237, 2147483647) ^ Math.imul(by + 1597, 1274126177)) | 0;
+  h = Math.imul(h ^ (salt * 1597334677), 2246822519);
+  h = Math.imul(h ^ (h >>> 13), 3266489917);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967295;
+}
+
+function buildOrganicTerritoryPaths(territories: TerritoryDef[]): Record<string, string> {
+  const ptKey = ([x, y]: [number, number]) => `${x},${y}`;
+  const canonEdgeKey = (a: [number, number], b: [number, number]) => {
+    const ka = ptKey(a);
+    const kb = ptKey(b);
+    return ka < kb ? `${ka}|${kb}` : `${kb}|${ka}`;
+  };
+
+  // 1. Count edge & vertex sharing across the 42-territory mesh (0 T-junctions)
+  const edgeCount = new Map<string, number>();
+  const vertexCount = new Map<string, number>();
+
+  for (const t of territories) {
+    const n = t.polygon.length;
+    for (let i = 0; i < n; i++) {
+      const a = t.polygon[i];
+      const b = t.polygon[(i + 1) % n];
+      const vk = ptKey(a);
+      vertexCount.set(vk, (vertexCount.get(vk) ?? 0) + 1);
+      const ek = canonEdgeKey(a, b);
+      edgeCount.set(ek, (edgeCount.get(ek) ?? 0) + 1);
+    }
+  }
+
+  // 2. Build canonical organic knot sequence for every unique edge (exact endpoint locking!)
+  const edgeKnotsCache = new Map<string, [number, number][]>();
+
+  const getCanonicalKnots = (a: [number, number], b: [number, number]): [number, number][] => {
+    const ka = ptKey(a);
+    const kb = ptKey(b);
+    const forward = ka < kb;
+    const ek = forward ? `${ka}|${kb}` : `${kb}|${ka}`;
+    const p0 = forward ? a : b;
+    const p1 = forward ? b : a;
+
+    let knots = edgeKnotsCache.get(ek);
+    if (!knots) {
+      const dx = p1[0] - p0[0];
+      const dy = p1[1] - p0[1];
+      const len = Math.hypot(dx, dy);
+      const isOuterCoast = (edgeCount.get(ek) ?? 1) === 1;
+
+      if (len < 16) {
+        knots = [p0, p1];
+      } else {
+        const nx = -dy / len;
+        const ny = dx / len;
+        const steps = Math.max(3, Math.min(6, Math.round(len / 28)));
+        // Shared borders meander gently so they never self-intersect; outer coasts curve more richly
+        const maxAmp = isOuterCoast ? Math.min(len * 0.11, 13) : Math.min(len * 0.075, 8.2);
+        const a1 = (hashEdge(p0[0], p0[1], p1[0], p1[1], 1) * 2 - 1) * maxAmp * 0.78;
+        const a2 = (hashEdge(p0[0], p0[1], p1[0], p1[1], 2) * 2 - 1) * maxAmp * 0.52;
+        const a3 = (hashEdge(p0[0], p0[1], p1[0], p1[1], 3) * 2 - 1) * maxAmp * 0.24;
+
+        knots = [p0];
+        for (let i = 1; i < steps; i++) {
+          const t = i / steps;
+          const env = Math.sin(Math.PI * t);
+          const disp =
+            env * (a1 + a2 * Math.cos(Math.PI * t) + a3 * Math.sin(2 * Math.PI * t));
+          knots.push([
+            Number((p0[0] + dx * t + nx * disp).toFixed(2)),
+            Number((p0[1] + dy * t + ny * disp).toFixed(2)),
+          ]);
+        }
+        knots.push(p1);
+      }
+      edgeKnotsCache.set(ek, knots);
+    }
+
+    return forward ? knots : [...knots].reverse();
+  };
+
+  // Convert an edge's knot polyline into symmetric Catmull-Rom cubic Bezier segments
+  const knotsToCubics = (
+    pts: [number, number][],
+    startTangent?: [number, number],
+    endTangent?: [number, number],
+  ): CubicSeg[] => {
+    const m = pts.length;
+    const tangents: [number, number][] = [];
+    for (let i = 0; i < m; i++) {
+      if (i === 0) {
+        tangents.push(
+          startTangent ?? [(pts[1][0] - pts[0][0]) / 3, (pts[1][1] - pts[0][1]) / 3],
+        );
+      } else if (i === m - 1) {
+        tangents.push(
+          endTangent ?? [(pts[m - 1][0] - pts[m - 2][0]) / 3, (pts[m - 1][1] - pts[m - 2][1]) / 3],
+        );
+      } else {
+        tangents.push([(pts[i + 1][0] - pts[i - 1][0]) / 6, (pts[i + 1][1] - pts[i - 1][1]) / 6]);
+      }
+    }
+
+    const segs: CubicSeg[] = [];
+    for (let i = 0; i < m - 1; i++) {
+      const pA = pts[i];
+      const pB = pts[i + 1];
+      const tA = tangents[i];
+      const tB = tangents[i + 1];
+      segs.push({
+        c1: [Number((pA[0] + tA[0]).toFixed(2)), Number((pA[1] + tA[1]).toFixed(2))],
+        c2: [Number((pB[0] - tB[0]).toFixed(2)), Number((pB[1] - tB[1]).toFixed(2))],
+        end: pB,
+      });
+    }
+    return segs;
+  };
+
+  const result: Record<string, string> = {};
+
+  for (const t of territories) {
+    const poly = t.polygon;
+    const n = poly.length;
+    const edgeChains: [number, number][][] = [];
+    for (let i = 0; i < n; i++) {
+      edgeChains.push(getCanonicalKnots(poly[i], poly[(i + 1) % n]));
+    }
+
+    // Smooth G1 tangents ONLY at unshared outer cape vertices (vertexCount === 1) so capes look natural
+    // while shared junctions remain bit-for-bit identical between neighboring territories!
+    const smoothOuterTangent = (idx: number): [number, number] | undefined => {
+      const v = poly[idx];
+      if ((vertexCount.get(ptKey(v)) ?? 0) !== 1) return undefined;
+      const prevChain = edgeChains[(idx - 1 + n) % n];
+      const nextChain = edgeChains[idx];
+      const prevPt = prevChain[prevChain.length - 2];
+      const nextPt = nextChain[1];
+      return [(nextPt[0] - prevPt[0]) * 0.19, (nextPt[1] - prevPt[1]) * 0.19];
+    };
+
+    const startPt = poly[0];
+    const parts: string[] = [`M ${startPt[0]} ${startPt[1]}`];
+
+    for (let i = 0; i < n; i++) {
+      const chain = edgeChains[i];
+      const tStart = smoothOuterTangent(i);
+      const tEnd = smoothOuterTangent((i + 1) % n);
+      const segs = knotsToCubics(chain, tStart, tEnd);
+      for (const s of segs) {
+        parts.push(`C ${s.c1[0]} ${s.c1[1]}, ${s.c2[0]} ${s.c2[1]}, ${s.end[0]} ${s.end[1]}`);
+      }
+    }
+    parts.push('Z');
+    result[t.id] = parts.join(' ');
+  }
+
+  return result;
+}
+
+export const TERRITORY_PATH_BY_ID: Record<string, string> = buildOrganicTerritoryPaths(TERRITORIES);
