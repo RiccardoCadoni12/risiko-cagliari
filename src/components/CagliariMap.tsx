@@ -29,7 +29,7 @@ const MIN_SCALE = 0.85;
 const MAX_SCALE = 3.2;
 
 const CONTINENT_PILLS: { x: number; y: number; text: string; width: number }[] = [
-  { x: 132, y: 822, text: 'CAPOTERRA (+2)', width: 134 },
+  { x: 56, y: 830, text: 'CAPOTERRA (+2)', width: 134 },
   { x: 338, y: 28, text: 'SESTU (+2)', width: 96 },
   { x: 718, y: 40, text: 'QUARTUCCIU (+2)', width: 140 },
   { x: 1072, y: 118, text: 'QUARTU (+4)', width: 112 },
@@ -253,7 +253,7 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
     >
       <svg
         className="cagliari-svg"
-        viewBox="0 8 1448 840"
+        viewBox="-64 8 1514 844"
         preserveAspectRatio="xMidYMid meet"
         style={{
           transform: `translate3d(${transform.x}px, ${transform.y}px, 0) scale(${transform.scale})`,
@@ -298,30 +298,30 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
         </defs>
 
         {/* LAYER 1: SEA, LAGOON & COMPASS ROSE */}
-        <rect x="-250" y="-250" width="1980" height="1400" fill="url(#sea-grad)" />
+        <rect x="-320" y="-250" width="2120" height="1400" fill="url(#sea-grad)" />
 
         <g opacity="0.15" fill="none" stroke="#9BD0F5" strokeWidth="1.2" aria-hidden="true">
-          <path d="M 180 790 Q 380 700 540 720 T 940 755 T 1410 740" />
-          <path d="M 160 825 Q 390 740 570 765 T 980 795 T 1430 780" />
+          <path d="M 140 792 Q 360 704 540 722 T 940 755 T 1410 740" />
+          <path d="M 120 826 Q 370 742 570 765 T 980 795 T 1430 780" />
         </g>
 
         <path
-          d="M 28 280 Q 130 306 168 410 Q 186 472 232 528 Q 160 554 68 512 Q 20 442 28 280 Z"
+          d="M -38 308 Q 92 312 152 406 Q 178 486 196 544 Q 116 566 12 528 Q -52 458 -38 308 Z"
           fill="url(#lagoon-grad)"
           opacity="0.58"
           aria-hidden="true"
         />
 
         <g aria-hidden="true">
-          <text x="458" y="732" className="sea-label" textAnchor="middle">
+          <text x="458" y="742" className="sea-label" textAnchor="middle">
             GOLFO DEGLI ANGELI
           </text>
-          <text x="1034" y="718" className="sea-label sea-label-small" textAnchor="middle">
-            MAR TIRRENO
+          <text x="1034" y="720" className="sea-label sea-label-small" textAnchor="middle">
+            MAR MEDITERRANEO
           </text>
         </g>
 
-        <g transform="translate(310, 754)" opacity="0.44" aria-hidden="true">
+        <g transform="translate(306, 764)" opacity="0.44" aria-hidden="true">
           <circle r="24" fill="none" stroke="#D9C8A9" strokeWidth="1" />
           <path d="M 0 -29 L 4.5 -5 L 0 0 L -4.5 -5 Z" fill="#F5E9D3" />
           <path d="M 0 29 L 4.5 5 L 0 0 L -4.5 5 Z" fill="#9BB6CE" />
