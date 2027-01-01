@@ -166,8 +166,10 @@ const V = {
   v_qu_mr: [922, 454] as [number, number],
   v_be_fo: [1042, 434] as [number, number],
   v_mr_fo: [1006, 526] as [number, number],
-  v_mol_qpo: [816, 464] as [number, number],
-  v_qpo_po: [814, 548] as [number, number],
+  v_mol_qpo: [808, 422] as [number, number],
+  v_stagno_w: [782, 490] as [number, number],
+  v_stagno_e: [835, 494] as [number, number],
+  v_qpo_po: [838, 560] as [number, number],
 
   // === COSTA SUD-EST & VILLASIMIUS (FAR EAST CAPE) ===
   cs_n1: [1278, 354] as [number, number],
@@ -227,7 +229,7 @@ const V = {
   // === CAGLIARI EST & POETTO ===
   v_cep_mol: [712, 466] as [number, number],
   v_mu_mol: [688, 552] as [number, number],
-  v_mol_po: [794, 544] as [number, number],
+  v_mol_po: [778, 552] as [number, number],
   v_mu_po: [696, 628] as [number, number],
   v_se_end: [694, 778] as [number, number],
   c_sw: [646, 796] as [number, number],
@@ -424,9 +426,9 @@ export const TERRITORIES: TerritoryDef[] = [
     shortName: 'Poetto Quartu',
     zone: 'quartu',
     neighbors: ['quartu_centro', 'margine_rosso', 'molentargius', 'sant_elia_poetto'],
-    polygon: [V.v_ip_qpo, V.v_qu_mr, V.qe_s2, V.v_qpo_po, V.v_mol_qpo],
-    cx: 862,
-    cy: 496,
+    polygon: [V.v_ip_qpo, V.v_qu_mr, V.qe_s2, V.v_qpo_po, V.v_stagno_e, V.v_mol_qpo],
+    cx: 874,
+    cy: 502,
     landmark: 'Lungomare Poetto di Quartu & Bussola',
   },
   {
@@ -616,9 +618,9 @@ export const TERRITORIES: TerritoryDef[] = [
     shortName: 'Molentargius',
     zone: 'cagliari_est_nord',
     neighbors: ['is_pontis_paris', 'fonsarda_cep', 'genneruxi', 'bonaria_urpinu', 'sant_elia_poetto', 'poetto_quartu'],
-    polygon: [V.v_ip_mol, V.v_ip_qpo, V.v_mol_qpo, V.v_mol_po, V.v_mu_mol, V.v_cep_mol, V.v_cep_gen],
-    cx: 760,
-    cy: 468,
+    polygon: [V.v_ip_mol, V.v_ip_qpo, V.v_mol_qpo, V.v_stagno_w, V.v_mol_po, V.v_mu_mol, V.v_cep_mol, V.v_cep_gen],
+    cx: 737,
+    cy: 472,
     landmark: 'Parco Naturale delle Saline & Fenicotteri Rosa',
   },
   {

@@ -270,6 +270,11 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
             <stop offset="0%" stopColor="#26647D" />
             <stop offset="100%" stopColor="#1A4863" />
           </linearGradient>
+          <linearGradient id="molentargius-water-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#3AD2DC" />
+            <stop offset="55%" stopColor="#1F9EB3" />
+            <stop offset="100%" stopColor="#14738B" />
+          </linearGradient>
           <filter id="land-shadow" x="-8%" y="-8%" width="116%" height="116%">
             <feDropShadow dx="0" dy="6" stdDeviation="8" floodColor="#071726" floodOpacity="0.48" />
           </filter>
@@ -346,6 +351,14 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
             />
           ))}
         </g>
+
+        {/* LAYER 1C: STAGNO DI MOLENTARGIUS TURQUOISE LAGOON WATER FILL (FRAMED BY ORGANIC SHORES) */}
+        <path
+          d="M 808 416 L 844 494 L 844 568 L 772 558 L 774 490 Z"
+          fill="url(#molentargius-water-grad)"
+          pointerEvents="none"
+          aria-hidden="true"
+        />
 
         {/* LAYER 2: ORGANIC TERRITORY SHAPES */}
         <g filter="url(#land-shadow)">
@@ -452,6 +465,30 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
               </g>
             );
           })}
+        </g>
+
+        {/* LAYER 2B: STAGNO DI MOLENTARGIUS WATER DETAILS (RIPPLES, SALINE & PINK FLAMINGOS) */}
+        <g pointerEvents="none" aria-hidden="true">
+          {/* Gentle turquoise ripples & salt-pan lines inside the open Molentargius lagoon */}
+          <g stroke="#DCF9FD" strokeWidth="1.35" strokeLinecap="round" opacity="0.82" fill="none">
+            <path d="M 796 462 Q 808 458 820 462" />
+            <path d="M 790 494 Q 808 489 826 494" />
+            <path d="M 788 532 Q 808 527 828 532" />
+            <path d="M 796 544 Q 808 541 820 544" opacity="0.65" />
+          </g>
+          {/* Iconic Pink Flamingos standing in Stagno di Molentargius */}
+          <g transform="translate(809, 480) scale(1.15)" fill="none" strokeLinecap="round">
+            <path d="M 0 3 L 0 11 M 0 6 L -3 9" stroke="#FFE0EB" strokeWidth="1.2" />
+            <ellipse cx="1" cy="1.5" rx="4.5" ry="2.6" fill="#FF739E" stroke="#FFF0F5" strokeWidth="0.7" />
+            <path d="M 4.5 0.5 C 6.5 -2, 6.2 -5.5, 4.2 -6.2 C 3 -6.6, 2.5 -5.8, 3.6 -5" stroke="#FF739E" strokeWidth="1.6" />
+            <circle cx="4.5" cy="-6" r="1.3" fill="#FF9EBC" />
+          </g>
+          <g transform="translate(802, 514) scale(-1.05, 1.05)" fill="none" strokeLinecap="round">
+            <path d="M 0 3 L 0 11 M 0 6 L -3 9" stroke="#FFE0EB" strokeWidth="1.2" />
+            <ellipse cx="1" cy="1.5" rx="4.5" ry="2.6" fill="#FF89AE" stroke="#FFF0F5" strokeWidth="0.7" />
+            <path d="M 4.5 0.5 C 6.5 -2, 6.2 -5.5, 4.2 -6.2" stroke="#FF89AE" strokeWidth="1.6" />
+            <circle cx="4.5" cy="-6" r="1.3" fill="#FFB3C9" />
+          </g>
         </g>
 
         {/* LAYER 3: MARITIME ROUTES & BRIDGES (RENDERED ABOVE POLYGONS SO NEVER COVERED!) */}
