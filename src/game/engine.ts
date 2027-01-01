@@ -21,67 +21,124 @@ import {
 
 export const MISSIONS: MissionDef[] = [
   {
-    id: 'centro_costa',
-    title: 'Signore del Golfo',
-    description: 'Conquista tutto il Centro Storico e tutta la Costa Sud & Poetto.',
+    id: 'golfo_angeli',
+    title: 'Re del Golfo degli Angeli',
+    description: 'Conquista tutta Cagliari — Centro & Colli e tutta Capoterra.',
     type: 'zones',
-    requiredZones: ['centro_storico', 'costa_sud_poetto'],
+    requiredZones: ['cagliari_centro', 'capoterra'],
   },
   {
-    id: 'pirri_colli',
-    title: 'Dominio delle Colline',
-    description: 'Conquista tutta la Municipalità di Pirri e tutti i Colli & Nord-Ovest.',
+    id: 'asse_metropolitano',
+    title: 'Asse Metropolitano',
+    description: "Conquista tutto Quartu Sant'Elena, Sestu e Quartucciu.",
     type: 'zones',
-    requiredZones: ['pirri', 'colli_nord_ovest'],
+    requiredZones: ['quartu', 'sestu', 'quartucciu'],
   },
   {
-    id: 'est_laguna_extra',
-    title: 'Dalle Saline allo Stagno',
-    description: 'Conquista Città Moderna & Est, Laguna & Santa Gilla più 1 altra zona a scelta.',
+    id: 'signore_coste',
+    title: 'Signore delle Coste',
+    description: "Conquista tutto Quartu Sant'Elena, Cagliari Est & Poetto e Capoterra.",
     type: 'zones',
-    requiredZones: ['citta_moderna', 'laguna_santa_gilla'],
+    requiredZones: ['quartu', 'cagliari_est', 'capoterra'],
+  },
+  {
+    id: 'sestu_bastione',
+    title: 'Da Sestu al Bastione',
+    description: 'Conquista tutta Cagliari — Centro & Colli e tutta Sestu.',
+    type: 'zones',
+    requiredZones: ['cagliari_centro', 'sestu'],
+  },
+  {
+    id: 'dominio_hinterland',
+    title: "Dominio dell'Hinterland",
+    description: 'Conquista Cagliari — Pirri & Laguna, Sestu e Quartucciu.',
+    type: 'zones',
+    requiredZones: ['cagliari_nord', 'sestu', 'quartucciu'],
+  },
+  {
+    id: 'casteddu_quartucciu_extra',
+    title: 'Cuore di Casteddu',
+    description: 'Conquista Cagliari — Centro & Colli, Quartucciu più 1 altro continente a scelta.',
+    type: 'zones',
+    requiredZones: ['cagliari_centro', 'quartucciu'],
     plusExtraZone: true,
   },
   {
-    id: 'pirri_costa',
-    title: 'Da Pirri al Mare',
-    description: 'Conquista tutta la Municipalità di Pirri e tutta la Costa Sud & Poetto.',
+    id: 'saline_litorale',
+    title: 'Saline e Litorale',
+    description: "Conquista Quartu Sant'Elena, Cagliari — Est & Poetto e Quartucciu.",
     type: 'zones',
-    requiredZones: ['pirri', 'costa_sud_poetto'],
+    requiredZones: ['quartu', 'cagliari_est', 'quartucciu'],
   },
   {
-    id: 'centro_est',
-    title: 'Cuore di Casteddu',
-    description: 'Conquista tutto il Centro Storico e tutta la Città Moderna & Est.',
+    id: 'laguna_colli',
+    title: 'Dalla Laguna al Poetto',
+    description: 'Conquista Capoterra, Cagliari — Pirri & Laguna e Cagliari — Est & Poetto.',
     type: 'zones',
-    requiredZones: ['centro_storico', 'citta_moderna'],
+    requiredZones: ['capoterra', 'cagliari_nord', 'cagliari_est'],
   },
   {
-    id: 'colli_costa',
-    title: 'Dai Colli alla Sella',
-    description: 'Conquista tutti i Colli & Nord-Ovest e tutta la Costa Sud & Poetto.',
+    id: 'tutta_cagliari',
+    title: 'Padrone di Cagliari',
+    description: 'Conquista tutta Cagliari: Centro & Colli, Pirri & Laguna e Est & Poetto.',
     type: 'zones',
-    requiredZones: ['colli_nord_ovest', 'costa_sud_poetto'],
+    requiredZones: ['cagliari_centro', 'cagliari_nord', 'cagliari_est'],
   },
   {
-    id: 'presidio_16',
-    title: 'Presidio Cagliaritano',
-    description: 'Conquista 16 quartieri con almeno 2 armate in ciascuno.',
+    id: 'grande_metropoli_24',
+    title: 'Grande Metropoli',
+    description: 'Conquista 24 territori qualsiasi della Città Metropolitana di Cagliari.',
+    type: 'territories_count',
+    minTerritories: 24,
+  },
+  {
+    id: 'presidio_18',
+    title: 'Presidio Metropolitano',
+    description: 'Conquista 18 territori presidiandoli con almeno 2 armate ciascuno.',
     type: 'territories_two_armies',
-    minTerritories: 16,
+    minTerritories: 18,
     minArmiesPerTerritory: 2,
   },
   {
-    id: 'espansione_20',
-    title: 'Grande Casteddu',
-    description: 'Conquista 20 quartieri qualsiasi di Cagliari.',
-    type: 'territories_count',
-    minTerritories: 20,
+    id: 'elimina_rosso',
+    title: 'Caccia alle Armate Rosse',
+    description:
+      'Elimina le armate Rosso Cagliari (oppure conquista 24 territori se sono tue o eliminate da altri).',
+    type: 'eliminate_color',
+    targetColor: 'rosso',
+    minTerritories: 24,
+  },
+  {
+    id: 'elimina_blu',
+    title: 'Caccia alle Armate Blu',
+    description:
+      'Elimina le armate Blu Tirreno (oppure conquista 24 territori se sono tue o eliminate da altri).',
+    type: 'eliminate_color',
+    targetColor: 'blu',
+    minTerritories: 24,
+  },
+  {
+    id: 'elimina_oro',
+    title: 'Caccia alle Armate Oro',
+    description:
+      'Elimina le armate Oro Bastione (oppure conquista 24 territori se sono tue o eliminate da altri).',
+    type: 'eliminate_color',
+    targetColor: 'oro',
+    minTerritories: 24,
+  },
+  {
+    id: 'elimina_verde',
+    title: 'Caccia alle Armate Verdi',
+    description:
+      'Elimina le armate Verde Molentargius (oppure conquista 24 territori se sono tue o eliminate da altri).',
+    type: 'eliminate_color',
+    targetColor: 'verde',
+    minTerritories: 24,
   },
   {
     id: 'domination',
     title: 'Dominio Totale',
-    description: 'Conquista tutti i 32 quartieri di Cagliari.',
+    description: 'Conquista tutti i 40 territori della Città Metropolitana di Cagliari.',
     type: 'domination',
   },
 ];
@@ -227,37 +284,63 @@ export function createInitialGameState(
   rng: () => number = Math.random,
 ): GameState {
   const orderedLobby = shuffle(lobbyPlayers, rng);
-  const selectableMissions = shuffle(
-    MISSIONS.filter((m) => m.type !== 'domination'),
-    rng,
-  );
+  const activeColors = new Set(orderedLobby.map((p) => p.color));
+  const usedMissionIds = new Set<string>();
 
-  const players: Player[] = orderedLobby.map((lp, idx) => ({
-    id: lp.id,
-    name: lp.name,
-    color: lp.color,
-    isBot: lp.isBot,
-    isHost: lp.isHost,
-    connected: lp.connected,
-    eliminated: false,
-    missionId:
-      mode === 'domination'
-        ? 'domination'
-        : selectableMissions[idx % selectableMissions.length].id,
-    cards: [],
-  }));
+  const players: Player[] = orderedLobby.map((lp) => {
+    if (mode === 'domination') {
+      return {
+        id: lp.id,
+        name: lp.name,
+        color: lp.color,
+        isBot: lp.isBot,
+        isHost: lp.isHost,
+        connected: lp.connected,
+        eliminated: false,
+        missionId: 'domination',
+        cards: [],
+      };
+    }
+
+    // Filter missions valid for this player (never assign own color or absent color to eliminate)
+    const eligible = shuffle(
+      MISSIONS.filter((m) => {
+        if (m.type === 'domination' || usedMissionIds.has(m.id)) return false;
+        if (m.type === 'eliminate_color') {
+          return Boolean(m.targetColor && activeColors.has(m.targetColor) && m.targetColor !== lp.color);
+        }
+        return true;
+      }),
+      rng,
+    );
+
+    const chosen = eligible[0] ?? MISSIONS[0];
+    usedMissionIds.add(chosen.id);
+
+    return {
+      id: lp.id,
+      name: lp.name,
+      color: lp.color,
+      isBot: lp.isBot,
+      isHost: lp.isHost,
+      connected: lp.connected,
+      eliminated: false,
+      missionId: chosen.id,
+      cards: [],
+    };
+  });
 
   const shuffledTerritories = shuffle(TERRITORIES, rng);
   const territories: Record<string, { ownerId: string; armies: number }> = {};
 
-  // Deal territories evenly (with 4 players: exact 8 each!)
+  // Deal 40 territories evenly (with 4 players: exact 10 each!)
   shuffledTerritories.forEach((t, idx) => {
     const owner = players[idx % players.length];
     territories[t.id] = { ownerId: owner.id, armies: 1 };
   });
 
-  // Starting extra armies per player (total ~24 for 4p, ~28 for 3p, ~34 for 2p)
-  const totalStartingArmies = players.length === 4 ? 24 : players.length === 3 ? 28 : 34;
+  // Classic Risiko starting armies (30 each for 4p, 35 for 3p, 40 for 2p)
+  const totalStartingArmies = players.length === 4 ? 30 : players.length === 3 ? 35 : 40;
   for (const player of players) {
     const owned = Object.entries(territories)
       .filter(([, st]) => st.ownerId === player.id)
@@ -342,12 +425,12 @@ export function checkPlayerMission(state: GameState, player: Player): string | n
 
   // Total domination always wins!
   if (owned.length === TERRITORIES.length) {
-    return 'Ha conquistato tutti i 32 quartieri di Cagliari!';
+    return `Ha conquistato tutti i ${TERRITORIES.length} territori della Città Metropolitana di Cagliari!`;
   }
 
   const alivePlayers = state.players.filter((p) => !p.eliminated);
   if (alivePlayers.length === 1 && alivePlayers[0].id === player.id) {
-    return 'Ha eliminato tutti gli avversari da Cagliari!';
+    return 'Ha eliminato tutti gli avversari!';
   }
 
   if (state.mode === 'domination') return null;
@@ -357,7 +440,7 @@ export function checkPlayerMission(state: GameState, player: Player): string | n
 
   if (mission.type === 'territories_count' && mission.minTerritories) {
     if (owned.length >= mission.minTerritories) {
-      return `Obiettivo completato: ${mission.title} (${mission.minTerritories} quartieri)!`;
+      return `Obiettivo completato: ${mission.title} (${mission.minTerritories} territori)!`;
     }
   } else if (mission.type === 'territories_two_armies' && mission.minTerritories) {
     const minArmies = mission.minArmiesPerTerritory ?? 2;
@@ -372,6 +455,19 @@ export function checkPlayerMission(state: GameState, player: Player): string | n
       if (!mission.plusExtraZone || controlled.size >= mission.requiredZones.length + 1) {
         return `Obiettivo completato: ${mission.title}!`;
       }
+    }
+  } else if (mission.type === 'eliminate_color' && mission.targetColor) {
+    const targetPlayer = state.players.find((p) => p.color === mission.targetColor);
+    if (targetPlayer && targetPlayer.id !== player.id) {
+      if (targetPlayer.eliminated && targetPlayer.eliminatedBy === player.id) {
+        return `Obiettivo completato: ${mission.title}!`;
+      }
+      // Classic Risiko fallback: if target was eliminated by someone else, win at 24 territories
+      if (targetPlayer.eliminated && owned.length >= (mission.minTerritories ?? 24)) {
+        return `Obiettivo completato: ${mission.minTerritories ?? 24} territori conquistati!`;
+      }
+    } else if (owned.length >= (mission.minTerritories ?? 24)) {
+      return `Obiettivo completato: ${mission.minTerritories ?? 24} territori conquistati!`;
     }
   }
   return null;
@@ -516,6 +612,7 @@ function executeSingleRoll(
     const defenderRemaining = getPlayerTerritories(state, defender.id).length;
     if (defenderRemaining === 0) {
       defender.eliminated = true;
+      defender.eliminatedBy = attacker.id;
       if (defender.cards.length > 0) {
         attacker.cards = [...attacker.cards, ...defender.cards];
         defender.cards = [];

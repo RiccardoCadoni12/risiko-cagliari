@@ -209,7 +209,7 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
       ref={containerRef}
       className="map-stage"
       role="region"
-      aria-label="Mappa interattiva dei 32 quartieri di Cagliari"
+      aria-label="Mappa interattiva dei 40 territori della Città Metropolitana di Cagliari"
       tabIndex={0}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
@@ -219,14 +219,14 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
     >
       <svg
         className="cagliari-svg"
-        viewBox="46 26 932 786"
+        viewBox="24 30 1158 784"
         preserveAspectRatio="xMidYMid meet"
         style={{
           transform: `translate3d(${transform.x}px, ${transform.y}px, 0) scale(${transform.scale})`,
         }}
       >
         <defs>
-          <radialGradient id="sea-grad" cx="48%" cy="68%" r="72%">
+          <radialGradient id="sea-grad" cx="46%" cy="72%" r="74%">
             <stop offset="0%" stopColor="#1D5682" />
             <stop offset="58%" stopColor="#163E60" />
             <stop offset="100%" stopColor="#0F2A44" />
@@ -262,40 +262,56 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
           </marker>
         </defs>
 
-        <rect x="-200" y="-200" width="1400" height="1220" fill="url(#sea-grad)" />
+        <rect x="-250" y="-250" width="1700" height="1340" fill="url(#sea-grad)" />
 
         <g opacity="0.16" fill="none" stroke="#9BD0F5" strokeWidth="1.2">
-          <path d="M 40 675 Q 240 690 420 650 T 620 795 T 965 675" />
-          <path d="M 20 715 Q 260 735 460 690 T 680 830 T 990 710" />
-          <ellipse cx="130" cy="455" rx="95" ry="125" strokeDasharray="4 6" />
+          <path d="M 180 790 Q 380 700 540 720 T 860 760 T 1160 720" />
+          <path d="M 160 825 Q 390 740 570 765 T 900 800 T 1185 755" />
+          <ellipse cx="148" cy="430" rx="88" ry="105" strokeDasharray="4 6" />
         </g>
 
         <path
-          d="M 45 240 Q 150 280 185 390 Q 210 475 268 535 Q 200 570 95 545 Q 35 470 45 240 Z"
+          d="M 45 270 Q 150 300 185 400 Q 208 470 258 530 Q 185 555 85 510 Q 35 440 45 270 Z"
           fill="url(#lagoon-grad)"
           opacity="0.55"
         />
 
-        <text x="278" y="706" className="sea-label" textAnchor="middle">
+        <text x="415" y="724" className="sea-label" textAnchor="middle">
           GOLFO DEGLI ANGELI
         </text>
-        <text x="98" y="458" className="sea-label sea-label-small" textAnchor="middle">
+        <text x="112" y="425" className="sea-label sea-label-small" textAnchor="middle">
           STAGNO DI
         </text>
-        <text x="98" y="476" className="sea-label sea-label-small" textAnchor="middle">
+        <text x="112" y="443" className="sea-label sea-label-small" textAnchor="middle">
           SANTA GILLA
         </text>
-        <text x="920" y="718" className="sea-label sea-label-small" textAnchor="middle">
+        <text x="964" y="758" className="sea-label sea-label-small" textAnchor="middle">
           MAR TIRRENO
         </text>
 
-        <g transform="translate(86, 738)" opacity="0.48">
-          <circle r="28" fill="none" stroke="#D9C8A9" strokeWidth="1" />
-          <path d="M 0 -34 L 5 -6 L 0 0 L -5 -6 Z" fill="#F5E9D3" />
-          <path d="M 0 34 L 5 6 L 0 0 L -5 6 Z" fill="#9BB6CE" />
-          <path d="M -30 0 L -6 -4 L 0 0 L -6 4 Z" fill="#9BB6CE" />
-          <path d="M 30 0 L 6 -4 L 0 0 L 6 4 Z" fill="#9BB6CE" />
-          <text y="-38" textAnchor="middle" fill="#F5E9D3" fontSize="11" fontWeight="700">
+        {/* Continent / Municipality header labels around outer rim */}
+        <g className="continent-rim-labels" pointerEvents="none">
+          <text x="142" y="482" textAnchor="middle" className="continent-tag">
+            CAPOTERRA (+3)
+          </text>
+          <text x="334" y="44" textAnchor="middle" className="continent-tag">
+            SESTU (+3)
+          </text>
+          <text x="720" y="54" textAnchor="middle" className="continent-tag">
+            QUARTUCCIU (+3)
+          </text>
+          <text x="1062" y="130" textAnchor="middle" className="continent-tag">
+            QUARTU SANT&apos;ELENA (+5)
+          </text>
+        </g>
+
+        <g transform="translate(310, 742)" opacity="0.46">
+          <circle r="26" fill="none" stroke="#D9C8A9" strokeWidth="1" />
+          <path d="M 0 -32 L 5 -6 L 0 0 L -5 -6 Z" fill="#F5E9D3" />
+          <path d="M 0 32 L 5 6 L 0 0 L -5 6 Z" fill="#9BB6CE" />
+          <path d="M -28 0 L -6 -4 L 0 0 L -6 4 Z" fill="#9BB6CE" />
+          <path d="M 28 0 L 6 -4 L 0 0 L 6 4 Z" fill="#9BB6CE" />
+          <text y="-36" textAnchor="middle" fill="#F5E9D3" fontSize="11" fontWeight="700">
             N
           </text>
         </g>
@@ -538,7 +554,7 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
           type="button"
           className={`map-ctrl-btn ${showZoneOverlay ? 'active' : ''}`}
           onClick={() => setShowZoneOverlay((v) => !v)}
-          aria-label={showZoneOverlay ? 'Mostra colori giocatori' : 'Evidenzia le 6 zone di Cagliari'}
+          aria-label={showZoneOverlay ? 'Mostra colori giocatori' : 'Evidenzia i 7 continenti della Città Metropolitana'}
           title="Vista Zone"
         >
           <Layers size={18} aria-hidden="true" />

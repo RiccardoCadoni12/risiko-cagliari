@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { TERRITORIES, TERRITORY_BY_ID, ZONES, ZONE_TERRITORIES } from '../data/cagliariMap';
 import {
+  MISSIONS,
   applyAction,
   areConnectedOwned,
   calculateReinforcements,
+  checkPlayerMission,
   createInitialGameState,
   evaluateCardTris,
   getPlayerTerritories,
@@ -18,15 +20,16 @@ const SAMPLE_4_PLAYERS: LobbyPlayer[] = [
   { id: 'p4', name: 'Grazia', color: 'verde', isBot: false, isHost: false, connected: true, ready: true },
 ];
 
-describe('Cagliari Map Integrity', () => {
-  it('has exactly 32 unique quartieri across 6 zones', () => {
-    expect(TERRITORIES).toHaveLength(32);
-    expect(ZONES).toHaveLength(6);
+describe('Metropolitan Cagliari Map Integrity', () => {
+  it('has exactly 40 unique territories across 7 Continents (Cagliari, Quartu, Sestu, Quartucciu, Capoterra)', () => {
+    expect(TERRITORIES).toHaveLength(40);
+    expect(ZONES).toHaveLength(7);
     const ids = new Set(TERRITORIES.map((t) => t.id));
-    expect(ids.size).toBe(32);
+    expect(ids.size).toBe(40);
 
     const totalInZones = ZONES.reduce((sum, z) => sum + ZONE_TERRITORIES[z.id].length, 0);
-    expect(totalInZones).toBe(32);
+    expect(totalInZones).toBe(40);
+    expect(MISSIONS.length).toBeGreaterThanOrEqual(14);
   });
 
   it('has symmetric adjacency with no self-loops and full graph connectivity', () => {
@@ -43,7 +46,7 @@ describe('Cagliari Map Integrity', () => {
       }
     }
 
-    // BFS from Castello should reach all 32 quartieri
+    // BFS from Castello should reach all 40 territories (including Capoterra, Sestu, Quartucciu, Flumini!)
     const visited = new Set<string>(['castello']);
     const queue = ['castello'];
     while (queue.length > 0) {
@@ -55,15 +58,15 @@ describe('Cagliari Map Integrity', () => {
         }
       }
     }
-    expect(visited.size).toBe(32);
+    expect(visited.size).toBe(40);
   });
 });
 
-describe('Risiko Cagliari Engine', () => {
-  it('deals 8 quartieri each for 4 players and hides secret missions from opponents', () => {
+describe('Risiko Grande Cagliari Engine', () => {
+  it('deals 10 territories and 1 starter card each for 4 players and hides secret missions from opponents', () => {
     const state = createInitialGameState(SAMPLE_4_PLAYERS, 'missions', () => 0.42);
     for (const p of state.players) {
-      expect(getPlayerTerritories(state, p.id)).toHaveLength(8);
+      expect(getPlayerTerritories(state, p.id)).toHaveLength(10);
       expect(p.cards).toHaveLength(1);
     }
 
@@ -77,29 +80,43 @@ describe('Risiko Cagliari Engine', () => {
     expect(p2Other.cardCount).toBe(1);
   });
 
-  it('awards zone bonus when owning all quartieri in Laguna & Santa Gilla', () => {
+  it('awards continent bonus when controlling all of Capoterra (+3) or Quartu (+5)', () => {
     const state = createInitialGameState(SAMPLE_4_PLAYERS, 'missions', () => 0.3);
-    for (const tid of ZONE_TERRITORIES.laguna_santa_gilla) {
+    for (const tid of ZONE_TERRITORIES.capoterra) {
+      state.territories[tid].ownerId = 'p1';
+    }
+    for (const tid of ZONE_TERRITORIES.quartu) {
       state.territories[tid].ownerId = 'p1';
     }
     const reinf = calculateReinforcements(state, 'p1');
-    expect(reinf.zoneBonuses.some((z) => z.zoneId === 'laguna_santa_gilla' && z.bonus === 2)).toBe(
-      true,
-    );
-    expect(reinf.total).toBeGreaterThanOrEqual(reinf.base + 2);
+    expect(reinf.zoneBonuses.some((z) => z.zoneId === 'capoterra' && z.bonus === 3)).toBe(true);
+    expect(reinf.zoneBonuses.some((z) => z.zoneId === 'quartu' && z.bonus === 5)).toBe(true);
+    expect(reinf.total).toBeGreaterThanOrEqual(reinf.base + 8);
+  });
+
+  it('evaluates eliminate_color secret mission accurately', () => {
+    const state = createInitialGameState(SAMPLE_4_PLAYERS, 'missions', () => 0.25);
+    const p1 = state.players.find((p) => p.id === 'p1')!;
+    const p2 = state.players.find((p) => p.id === 'p2')!;
+    p1.missionId = 'elimina_blu';
+    expect(checkPlayerMission(state, p1)).toBeNull();
+
+    p2.eliminated = true;
+    p2.eliminatedBy = p1.id;
+    expect(checkPlayerMission(state, p1)).toContain('Caccia alle Armate Blu');
   });
 
   it('evaluates Italian Risiko card tris and territory ownership bonuses accurately', () => {
-    const owned = new Set(['castello', 'poetto']);
+    const owned = new Set(['castello', 'quartu_centro']);
     const threeDiff: TerritoryCard[] = [
       { id: '1', territoryId: 'castello', symbol: 'fante', label: 'Castello' },
       { id: '2', territoryId: 'marina', symbol: 'cavaliere', label: 'Marina' },
-      { id: '3', territoryId: 'poetto', symbol: 'cannone', label: 'Poetto' },
+      { id: '3', territoryId: 'quartu_centro', symbol: 'cannone', label: 'Quartu Centro' },
     ];
     const res = evaluateCardTris(threeDiff, owned);
     expect(res.valid).toBe(true);
     expect(res.baseBonus).toBe(10);
-    expect(res.territoryBonus).toBe(4); // castello + poetto
+    expect(res.territoryBonus).toBe(4);
     expect(res.totalBonus).toBe(14);
 
     const jollyPair: TerritoryCard[] = [
@@ -117,13 +134,11 @@ describe('Risiko Cagliari Engine', () => {
     const active = state.players[state.currentPlayerIndex];
     const other = state.players[(state.currentPlayerIndex + 1) % state.players.length];
 
-    // Setup deterministic neighbors: castello (active, 5) attacks marina (other, 1)
     state.territories.castello = { ownerId: active.id, armies: 5 };
     state.territories.marina = { ownerId: other.id, armies: 1 };
     state.territories.stampace = { ownerId: active.id, armies: 3 };
     state.reinforcementsLeft = 3;
 
-    // 1. Place all 3 reinforcements on Castello -> transitions to ATTACK
     let res = applyAction(state, active.id, {
       type: 'PLACE_ARMIES',
       territoryId: 'castello',
@@ -134,7 +149,6 @@ describe('Risiko Cagliari Engine', () => {
     expect(state.phase).toBe('ATTACK');
     expect(state.territories.castello.armies).toBe(8);
 
-    // 2. Attack Marina with deterministic RNG where attacker rolls 6,6,6 and defender rolls 1
     let rollIdx = 0;
     const riggedRng = () => (rollIdx++ < 3 ? 0.99 : 0.01);
     res = applyAction(
@@ -148,7 +162,6 @@ describe('Risiko Cagliari Engine', () => {
     expect(state.territories.marina.ownerId).toBe(active.id);
     expect(state.conqueredThisTurn).toBe(true);
 
-    // Complete pending conquest move if prompted
     if (state.pendingConquest) {
       res = applyAction(state, active.id, { type: 'CONQUEST_MOVE', amount: 4 });
       expect(res.error).toBeUndefined();
@@ -157,13 +170,11 @@ describe('Risiko Cagliari Engine', () => {
       expect(state.territories.castello.armies).toBe(4);
     }
 
-    // 3. End attack phase -> FORTIFY
     res = applyAction(state, active.id, { type: 'END_ATTACK_PHASE' });
     state = res.state;
     expect(state.phase).toBe('FORTIFY');
     expect(areConnectedOwned(state, active.id, 'stampace', 'marina')).toBe(true);
 
-    // 4. Fortify from Stampace to Marina -> ends turn & draws 1 card!
     const prevCards = state.players[state.currentPlayerIndex].cards.length;
     res = applyAction(state, active.id, {
       type: 'FORTIFY',

@@ -397,10 +397,10 @@ export const MissionModal: React.FC<MissionModalProps> = ({ open, onClose, me, g
           <p className="mission-desc">{mission.description}</p>
           <div className="mission-progress">
             <span>
-              I tuoi quartieri: <strong>{owned.length} / 32</strong>
+              I tuoi territori: <strong>{owned.length} / 40</strong>
             </span>
             <span>
-              Zone complete: <strong>{controlledZones.length} / 6</strong>
+              Continenti completi: <strong>{controlledZones.length} / 7</strong>
             </span>
           </div>
         </div>
@@ -419,10 +419,15 @@ interface ZonesModalProps {
 
 export const ZonesModal: React.FC<ZonesModalProps> = ({ open, onClose, game }) => {
   return (
-    <NativeModal open={open} onClose={onClose} title="Zone di Cagliari & Bonus" id="zones-modal">
+    <NativeModal
+      open={open}
+      onClose={onClose}
+      title="Continenti (Comuni & Zone) — Bonus"
+      id="zones-modal"
+    >
       <p className="modal-hint">
-        Controlla tutti i quartieri di una zona all’inizio del tuo turno per ricevere le armate
-        bonus extra:
+        Controlla tutti i territori di un continente (Cagliari, Quartu, Sestu, Quartucciu o
+        Capoterra) all’inizio del tuo turno per ottenere le armate bonus:
       </p>
       <ul className="zones-list">
         {ZONES.map((z) => {

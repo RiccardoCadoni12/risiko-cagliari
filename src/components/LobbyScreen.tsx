@@ -300,8 +300,9 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
           </div>
           <h1 className="home-title">Risiko Cagliari</h1>
           <p className="home-subtitle">
-            Conquista tutti i <strong>32 quartieri</strong> di Casteddu, da Castello al Poetto, da
-            Pirri a Giorgino. Partite online fino a 4 cellulari.
+            Conquista <strong>40 territori</strong> divisi in <strong>7 Continenti</strong>:
+            Cagliari, Quartu Sant’Elena, Sestu, Quartucciu e Capoterra. Partite online fino a 4
+            cellulari.
           </p>
         </header>
 

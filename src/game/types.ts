@@ -86,6 +86,7 @@ export interface Player {
   isHost: boolean;
   connected: boolean;
   eliminated: boolean;
+  eliminatedBy?: string | null;
   missionId: string;
   cards: TerritoryCard[];
 }
