@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Flag, Swords, X } from 'lucide-react';
 import { TERRITORY_BY_ID } from '../data/cagliariMap';
 import { COLOR_BY_ID, type CombatEvent } from '../game/types';
@@ -65,18 +65,35 @@ export const CombatBanner: React.FC<CombatBannerProps> = ({
   onClose,
 }) => {
   const isBlitz = Boolean(combat.blitzRolls && combat.blitzRolls > 1);
-  const rollDurationMs = isBlitz ? 1650 : 1250;
 
   const [isRolling, setIsRolling] = useState(true);
   const [animAttDice, setAnimAttDice] = useState<number[]>(combat.attackerDice);
   const [animDefDice, setAnimDefDice] = useState<number[]>(combat.defenderDice);
 
+  const latestCombatRef = useRef(combat);
+  latestCombatRef.current = combat;
+  const lastStartedIdRef = useRef<number | null>(null);
+
   useEffect(() => {
+    const snap = latestCombatRef.current;
+    // Strictly guard so the exact same combat action NEVER animates or plays SFX twice
+    // even when subsequent P2P STATE packets (e.g. CONQUEST_MOVE, END_ATTACK_PHASE) create new array references.
+    if (lastStartedIdRef.current === snap.id) {
+      return;
+    }
+    lastStartedIdRef.current = snap.id;
+
+    const blitz = Boolean(snap.blitzRolls && snap.blitzRolls > 1);
+    const duration = blitz ? 1650 : 1250;
+    const finalAtt = [...snap.attackerDice];
+    const finalDef = [...snap.defenderDice];
+    const conquered = snap.conquered;
+
     setIsRolling(true);
 
     // Immediate sword clash + dice rattle SFX & light tactile vibration on attack!
     playSwordClash();
-    playDiceRattle(rollDurationMs);
+    playDiceRattle(duration);
     if ('vibrate' in navigator) {
       try {
         navigator.vibrate([35, 35, 55]);
@@ -86,29 +103,29 @@ export const CombatBanner: React.FC<CombatBannerProps> = ({
     }
 
     const randomFace = () => Math.floor(Math.random() * 6) + 1;
-    setAnimAttDice(combat.attackerDice.map(randomFace));
-    setAnimDefDice(combat.defenderDice.map(randomFace));
+    setAnimAttDice(finalAtt.map(randomFace));
+    setAnimDefDice(finalDef.map(randomFace));
 
     const scrambleTimer = window.setInterval(() => {
-      setAnimAttDice(combat.attackerDice.map(randomFace));
-      setAnimDefDice(combat.defenderDice.map(randomFace));
+      setAnimAttDice(finalAtt.map(randomFace));
+      setAnimDefDice(finalDef.map(randomFace));
     }, 85);
 
     const settleTimer = window.setTimeout(() => {
       window.clearInterval(scrambleTimer);
-      setAnimAttDice(combat.attackerDice);
-      setAnimDefDice(combat.defenderDice);
+      setAnimAttDice(finalAtt);
+      setAnimDefDice(finalDef);
       setIsRolling(false);
-      if (combat.conquered) {
+      if (conquered) {
         playConquestFanfare();
       }
-    }, rollDurationMs);
+    }, duration);
 
     return () => {
       window.clearInterval(scrambleTimer);
       window.clearTimeout(settleTimer);
     };
-  }, [combat.id, combat.attackerDice, combat.defenderDice, combat.conquered, rollDurationMs]);
+  }, [combat.id]);
 
   const fromTerr = TERRITORY_BY_ID[combat.fromId];
   const toTerr = TERRITORY_BY_ID[combat.toId];

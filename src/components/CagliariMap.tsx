@@ -467,28 +467,143 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
           })}
         </g>
 
-        {/* LAYER 2B: STAGNO DI MOLENTARGIUS WATER DETAILS (RIPPLES, SALINE & PINK FLAMINGOS) */}
+        {/* LAYER 2B: STAGNO DI MOLENTARGIUS REALISTIC FLAMINGOS & MEDITERRANEAN SOARING SEAGULLS */}
         <g pointerEvents="none" aria-hidden="true">
           {/* Gentle turquoise ripples & salt-pan lines inside the open Molentargius lagoon */}
-          <g stroke="#DCF9FD" strokeWidth="1.35" strokeLinecap="round" opacity="0.82" fill="none">
-            <path d="M 796 462 Q 808 458 820 462" />
-            <path d="M 790 494 Q 808 489 826 494" />
-            <path d="M 788 532 Q 808 527 828 532" />
-            <path d="M 796 544 Q 808 541 820 544" opacity="0.65" />
+          <g stroke="#DCF9FD" strokeWidth="1.25" strokeLinecap="round" opacity="0.78" fill="none">
+            <path d="M 796 456 Q 808 452 820 456" />
+            <path d="M 791 495 Q 808 491 826 495" />
+            <path d="M 788 536 Q 808 532 828 536" />
+            <path d="M 796 547 Q 808 544 820 547" opacity="0.62" />
           </g>
-          {/* Iconic Pink Flamingos standing in Stagno di Molentargius */}
-          <g transform="translate(809, 480) scale(1.15)" fill="none" strokeLinecap="round">
-            <path d="M 0 3 L 0 11 M 0 6 L -3 9" stroke="#FFE0EB" strokeWidth="1.2" />
-            <ellipse cx="1" cy="1.5" rx="4.5" ry="2.6" fill="#FF739E" stroke="#FFF0F5" strokeWidth="0.7" />
-            <path d="M 4.5 0.5 C 6.5 -2, 6.2 -5.5, 4.2 -6.2 C 3 -6.6, 2.5 -5.8, 3.6 -5" stroke="#FF739E" strokeWidth="1.6" />
-            <circle cx="4.5" cy="-6" r="1.3" fill="#FF9EBC" />
+
+          {/* Realistic Greater Flamingo #1 — standing gracefully on one bent leg in Molentargius */}
+          <g transform="translate(809, 476) scale(1.18)">
+            {/* Subtle water reflection ring */}
+            <ellipse cx="-1" cy="14.5" rx="6.2" ry="1.6" fill="none" stroke="#E0FAFD" strokeWidth="0.9" opacity="0.75" />
+            {/* Articulated slender wading legs (one standing, one tucked) */}
+            <path
+              d="M -1.4 3.5 L -1.8 8.8 L -1 14.3 M 0.8 3.6 L 2.2 8.2 L -1.2 9.4"
+              fill="none"
+              stroke="#FF9CB8"
+              strokeWidth="1.1"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+            {/* Sculpted body with pale pink belly & rose-coral folded wing */}
+            <path
+              d="M -7.5 1.8 C -5.5 -2.4, 2.2 -3.2, 5.4 -0.4 C 6.2 1.8, 3.6 4.4, -1.8 4.4 C -5.2 4.4, -7.2 3.3, -7.5 1.8 Z"
+              fill="#FFB3C9"
+              stroke="#FFF2F6"
+              strokeWidth="0.55"
+            />
+            {/* Folded rose-coral wing coverts & dark primary feather tips */}
+            <path
+              d="M -5.8 1.5 C -3.6 -1.5, 1.8 -1.8, 4.3 0.1 C 2.2 2.4, -2.5 2.9, -5.8 1.5 Z"
+              fill="#F25C8A"
+            />
+            <path d="M -7.4 1.9 L -4.2 1.2 L -4.8 3.1 Z" fill="#2A1D2B" opacity="0.88" />
+            {/* Graceful S-curved neck & head */}
+            <path
+              d="M 4.1 -0.6 C 6.8 -2.8, 6.2 -7.4, 4.1 -9.4 C 3.2 -10.3, 4.2 -12.1, 6.1 -11.9"
+              fill="none"
+              stroke="#FF9EBC"
+              strokeWidth="2.1"
+              strokeLinecap="round"
+            />
+            <ellipse cx="6.2" cy="-11.7" rx="2.1" ry="1.6" fill="#FFB3C9" />
+            {/* Authentic curved flamingo bill: pale base + black hooked tip + eye */}
+            <path d="M 7.8 -12.1 C 9.4 -11.9, 10.1 -10.8, 9.8 -9.4 L 8.2 -10.6 Z" fill="#FFE0EB" />
+            <path d="M 9.2 -11.2 C 10.1 -10.6, 10.2 -9.6, 9.6 -8.8 L 8.7 -9.9 Z" fill="#18202C" />
+            <circle cx="6.7" cy="-12" r="0.55" fill="#18202C" />
           </g>
-          <g transform="translate(802, 514) scale(-1.05, 1.05)" fill="none" strokeLinecap="round">
-            <path d="M 0 3 L 0 11 M 0 6 L -3 9" stroke="#FFE0EB" strokeWidth="1.2" />
-            <ellipse cx="1" cy="1.5" rx="4.5" ry="2.6" fill="#FF89AE" stroke="#FFF0F5" strokeWidth="0.7" />
-            <path d="M 4.5 0.5 C 6.5 -2, 6.2 -5.5, 4.2 -6.2" stroke="#FF89AE" strokeWidth="1.6" />
-            <circle cx="4.5" cy="-6" r="1.3" fill="#FFB3C9" />
+
+          {/* Realistic Greater Flamingo #2 — facing left, foraging in lower lagoon */}
+          <g transform="translate(804, 520) scale(-1.05, 1.05)">
+            <ellipse cx="-1" cy="14" rx="5.8" ry="1.5" fill="none" stroke="#E0FAFD" strokeWidth="0.9" opacity="0.72" />
+            <path
+              d="M -1.4 3.5 L -1.6 8.8 L -0.9 13.8 M 0.9 3.6 L 0.2 8.7 L 1.2 13.6"
+              fill="none"
+              stroke="#FF9CB8"
+              strokeWidth="1.1"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+            <path
+              d="M -7.4 1.8 C -5.4 -2.3, 2.2 -3.1, 5.2 -0.3 C 6.0 1.8, 3.5 4.3, -1.8 4.3 C -5.1 4.3, -7.1 3.2, -7.4 1.8 Z"
+              fill="#FFACC4"
+              stroke="#FFF2F6"
+              strokeWidth="0.55"
+            />
+            <path
+              d="M -5.6 1.5 C -3.5 -1.4, 1.7 -1.7, 4.1 0.1 C 2.0 2.3, -2.4 2.8, -5.6 1.5 Z"
+              fill="#EE5584"
+            />
+            <path d="M -7.3 1.9 L -4.1 1.2 L -4.7 3.0 Z" fill="#2A1D2B" opacity="0.88" />
+            <path
+              d="M 4.0 -0.5 C 7.0 -2.4, 7.6 -6.2, 5.6 -8.4 C 4.6 -9.4, 5.6 -10.8, 7.3 -10.4"
+              fill="none"
+              stroke="#FF9EBC"
+              strokeWidth="2.0"
+              strokeLinecap="round"
+            />
+            <ellipse cx="7.4" cy="-10.2" rx="2.0" ry="1.5" fill="#FFB3C9" />
+            <path d="M 8.9 -10.5 C 10.4 -10.1, 10.9 -9.0, 10.5 -7.8 L 9.1 -9.0 Z" fill="#FFE0EB" />
+            <path d="M 10.1 -9.6 C 10.9 -9.0, 10.9 -8.0, 10.3 -7.3 L 9.5 -8.3 Z" fill="#18202C" />
+            <circle cx="7.8" cy="-10.5" r="0.52" fill="#18202C" />
           </g>
+
+          {/* Realistic Soaring Mediterranean Seagulls (Gabbiani) gliding over Golfo degli Angeli & Mar Mediterraneo */}
+          {[
+            { x: 468, y: 696, scale: 1.05, rot: -10 },
+            { x: 506, y: 712, scale: 0.78, rot: -4 },
+            { x: 992, y: 682, scale: 0.96, rot: 8 },
+            { x: 1030, y: 668, scale: 0.72, rot: 14 },
+          ].map((gull, idx) => (
+            <g
+              key={`gull-${idx}`}
+              transform={`translate(${gull.x}, ${gull.y}) rotate(${gull.rot}) scale(${gull.scale})`}
+              opacity="0.92"
+            >
+              {/* Soft shadow on sea surface */}
+              <path
+                d="M -13 6 Q -6 2, 0 5 Q 6 2, 13 6 Q 6 5, 0 7 Q -6 5, -13 6 Z"
+                fill="#07192B"
+                opacity="0.28"
+              />
+              {/* Back wing (soft light gray) */}
+              <path
+                d="M 1 -0.5 C 5.5 -6.5, 11.5 -7.8, 17 -4.2 C 12.5 -3.6, 8.2 -2.2, 4 0.8 Z"
+                fill="#DCE6F0"
+                stroke="#8EA5BC"
+                strokeWidth="0.45"
+              />
+              {/* Back wing black primary tip */}
+              <path d="M 12.6 -5.7 C 14.5 -5.4, 16.0 -4.8, 17.2 -4.1 C 15.4 -3.9, 13.7 -4.1, 12.2 -4.4 Z" fill="#1E293B" />
+              {/* Streamlined white seagull body & fanned tail */}
+              <path
+                d="M -7.5 1.8 L -3.5 0.6 C -1.2 -0.6, 3.2 -0.9, 6.2 0.2 C 4.5 1.8, 0.2 2.4, -3.6 2.1 L -7.8 2.8 Z"
+                fill="#FFFFFF"
+                stroke="#B8C8D8"
+                strokeWidth="0.4"
+              />
+              {/* Golden seagull beak */}
+              <path d="M 5.9 0.0 L 8.2 0.6 L 5.8 1.0 Z" fill="#F5B82E" />
+              <circle cx="5.2" cy="0.3" r="0.45" fill="#1E293B" />
+              {/* Foreground cambered wing (white underside + slate-gray mantle + crisp black tip) */}
+              <path
+                d="M -2.2 0.6 C -7.2 -5.8, -14.2 -7.4, -19.5 -3.4 C -14.2 -2.8, -8.5 -1.1, -3.2 1.6 Z"
+                fill="#F8FBFF"
+                stroke="#9BB0C4"
+                strokeWidth="0.45"
+              />
+              <path
+                d="M -2.8 0.3 C -7.5 -4.6, -13.2 -5.9, -17.4 -3.5 C -13.4 -3.6, -8.4 -2.2, -3.5 0.6 Z"
+                fill="#B8C9DA"
+              />
+              <path d="M -14.6 -5.0 C -16.8 -4.7, -18.5 -4.0, -19.6 -3.3 C -17.6 -3.0, -15.6 -3.2, -13.8 -3.6 Z" fill="#1E293B" />
+            </g>
+          ))}
         </g>
 
         {/* LAYER 3: MARITIME ROUTES & BRIDGES (RENDERED ABOVE POLYGONS SO NEVER COVERED!) */}

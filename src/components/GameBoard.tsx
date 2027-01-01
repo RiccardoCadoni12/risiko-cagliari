@@ -82,7 +82,12 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
   const seenGameId = useRef<string>(game.id);
   const seenCardIds = useRef<Set<string> | null>(null);
   const announcedVictoryGameId = useRef<string | null>(null);
-  const seenReinforceId = useRef<number | null>(null);
+  const seenReinforceId = useRef<number | null>(
+    snapshot.restoredFromReload ? (game.lastReinforce?.id ?? null) : null,
+  );
+  const seenCombatId = useRef<number | null>(
+    snapshot.restoredFromReload ? (game.lastCombat?.id ?? null) : null,
+  );
   const attackCooldownTimer = useRef<number | null>(null);
 
   // Unlock iOS/Android Web Audio on first user interaction anywhere in the game board
@@ -126,8 +131,10 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
       seenCardIds.current = null;
       announcedVictoryGameId.current = null;
       seenReinforceId.current = null;
+      seenCombatId.current = null;
       setCardToast(null);
       setReinforceToast(null);
+      setShowCombatToast(false);
       setOpenModal('briefing');
     }
   }, [game.id]);
@@ -244,9 +251,11 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
     }
   }, [game.turnNumber, game.currentPlayerIndex, isMyTurn]);
 
-  // Live animated dice combat banner whenever lastCombat changes (stays visible 12s or until closed)
+  // Live animated dice combat banner ONLY when a genuinely new combat.id arrives (stays visible 12s or until closed)
   useEffect(() => {
-    if (!game.lastCombat) return;
+    const ev = game.lastCombat;
+    if (!ev || ev.id === seenCombatId.current) return;
+    seenCombatId.current = ev.id;
     setShowCombatToast(true);
     const t = window.setTimeout(() => setShowCombatToast(false), 12_000);
     return () => window.clearTimeout(t);
