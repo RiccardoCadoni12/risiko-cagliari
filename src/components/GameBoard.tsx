@@ -53,7 +53,6 @@ const PHASE_STEPS: { key: 'REINFORCE' | 'ATTACK' | 'FORTIFY'; num: string; label
 export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager }) => {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [targetId, setTargetId] = useState<string | null>(null);
-  const [placeStep, setPlaceStep] = useState<number>(1);
   const [diceChoice, setDiceChoice] = useState<number>(3);
   const [moveAmount, setMoveAmount] = useState<number>(1);
   const [hintMsg, setHintMsg] = useState<string | null>(null);
@@ -254,6 +253,60 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
     }
   }, [isMyTurn, game.phase, game.pendingConquest, game.territories, selectedId, targetId, selectableIds, snapshot.myPlayerId]);
 
+  // Keep screen awake on iOS/Android during active match (especially useful for Host on LAN)
+  useEffect(() => {
+    let sentinel: { release: () => Promise<void> } | null = null;
+    const nav = navigator as Navigator & {
+      wakeLock?: { request: (type: 'screen') => Promise<{ release: () => Promise<void> }> };
+    };
+    const acquire = async () => {
+      if (!nav.wakeLock || document.visibilityState !== 'visible') return;
+      try {
+        sentinel = await nav.wakeLock.request('screen');
+      } catch {
+        // unsupported or battery saver active
+      }
+    };
+    void acquire();
+    const onVis = () => {
+      if (document.visibilityState === 'visible') void acquire();
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      document.removeEventListener('visibilitychange', onVis);
+      void sentinel?.release().catch(() => {});
+    };
+  }, []);
+
+  // Sorted owned territories for one-tap reinforcement picker (border territories first)
+  const myReinforceTerritories = useMemo(() => {
+    if (!isMyTurn || game.phase !== 'REINFORCE') return [];
+    const owned = getPlayerTerritories(game, snapshot.myPlayerId);
+    return owned.sort((a, b) => {
+      const aBorder = TERRITORY_BY_ID[a].neighbors.some(
+        (n) => game.territories[n]?.ownerId !== snapshot.myPlayerId,
+      )
+        ? 1
+        : 0;
+      const bBorder = TERRITORY_BY_ID[b].neighbors.some(
+        (n) => game.territories[n]?.ownerId !== snapshot.myPlayerId,
+      )
+        ? 1
+        : 0;
+      if (aBorder !== bBorder) return bBorder - aBorder;
+      return (game.territories[b]?.armies ?? 0) - (game.territories[a]?.armies ?? 0);
+    });
+  }, [game, isMyTurn, snapshot.myPlayerId]);
+
+  // Auto-select a border territory during REINFORCE so the +1 / Tutte buttons work immediately!
+  useEffect(() => {
+    if (!isMyTurn || game.phase !== 'REINFORCE') return;
+    if (selectedId && game.territories[selectedId]?.ownerId === snapshot.myPlayerId) return;
+    if (myReinforceTerritories.length > 0) {
+      setSelectedId(myReinforceTerritories[0]);
+    }
+  }, [isMyTurn, game.phase, selectedId, game.territories, snapshot.myPlayerId, myReinforceTerritories]);
+
   // Attackable neighbor list for quick buttons in the bottom dock
   const attackableNeighborIds = useMemo(() => {
     if (game.phase !== 'ATTACK' || !isMyTurn || !selectedId || !selectableIds.has(selectedId)) {
@@ -266,6 +319,23 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
 
   const mustTradeCards =
     isMyTurn && game.phase === 'REINFORCE' && Boolean(me && hasMandatoryTris(game, me));
+
+  const reinforceTerritory = (tid: string, amount: number) => {
+    if (mustTradeCards) {
+      setOpenModal('cards');
+      return;
+    }
+    const clamped = Math.max(1, Math.min(amount, game.reinforcementsLeft));
+    setSelectedId(tid);
+    manager.dispatchAction({ type: 'PLACE_ARMIES', territoryId: tid, amount: clamped });
+    const leftAfter = game.reinforcementsLeft - clamped;
+    const tName = TERRITORY_BY_ID[tid]?.shortName ?? tid;
+    flashHint(
+      leftAfter > 0
+        ? `✓ +${clamped} ${clamped === 1 ? 'armata' : 'armate'} su ${tName} (${leftAfter} rimaste)`
+        : `✓ Rinforzi completati su ${tName}! Ora sei in fase 2: Attacca!`,
+    );
+  };
 
   const handleSelectTerritory = (tid: string) => {
     if (game.pendingConquest) return;
@@ -280,17 +350,10 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
 
     if (game.phase === 'REINFORCE') {
       if (ownerId === snapshot.myPlayerId) {
-        if (mustTradeCards) {
-          setOpenModal('cards');
-          return;
-        }
-        const amt =
-          placeStep === 99 ? game.reinforcementsLeft : Math.min(placeStep, game.reinforcementsLeft);
-        manager.dispatchAction({ type: 'PLACE_ARMIES', territoryId: tid, amount: amt });
-        setSelectedId(tid);
+        reinforceTerritory(tid, 1);
       } else {
         flashHint(
-          `Fase 1 (Rinforzi): piazza prima le ultime ${game.reinforcementsLeft} armate sui tuoi territori con +, poi potrai attaccare!`,
+          `Sei in fase 1 (Rinforzi): tocca un tuo territorio (con +) o usa i pulsanti verdi in basso per piazzare le ${game.reinforcementsLeft} armate!`,
         );
       }
       return;
@@ -790,28 +853,68 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
                   : `Hai ${me?.cards.length} carte: gioca un Tris obbligatorio!`}
               </button>
             ) : (
-              <div className="reinforce-header">
-                <span className="reinforce-prompt">
-                  <Shield size={16} aria-hidden="true" />
-                  Tocca i tuoi territori con <strong>+</strong> ({game.reinforcementsLeft} armate)
-                </span>
-                <div className="step-pills" aria-label="Quantità rinforzo per tocco">
-                  {[
-                    { v: 1, label: '+1' },
-                    { v: 3, label: '+3' },
-                    { v: 99, label: 'Tutte' },
-                  ].map((opt) => (
-                    <button
-                      key={opt.v}
-                      type="button"
-                      className={`mini-pill ${placeStep === opt.v ? 'active' : ''}`}
-                      onClick={() => setPlaceStep(opt.v)}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
+              <>
+                <div className="reinforce-header">
+                  <span className="reinforce-prompt">
+                    <Shield size={16} aria-hidden="true" />
+                    Aggiungi <strong>{game.reinforcementsLeft}</strong>{' '}
+                    {game.reinforcementsLeft === 1 ? 'armata' : 'armate'} — scegli territorio:
+                  </span>
                 </div>
-              </div>
+
+                {/* Horizontal scrollable list of YOUR territories so even on small phones you can pick any territory easily */}
+                <div className="reinforce-chips-row" role="listbox" aria-label="I tuoi territori da rinforzare">
+                  {myReinforceTerritories.map((tid) => {
+                    const isPicked = selectedId === tid;
+                    const def = TERRITORY_BY_ID[tid];
+                    const count = game.territories[tid]?.armies ?? 0;
+                    return (
+                      <button
+                        key={tid}
+                        type="button"
+                        role="option"
+                        aria-selected={isPicked}
+                        className={`reinforce-terr-chip ${isPicked ? 'selected' : ''}`}
+                        onClick={() => setSelectedId(tid)}
+                      >
+                        <span>{def.shortName}</span>
+                        <strong>({count})</strong>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Direct action buttons — tapping immediately adds armies! */}
+                {selectedId && game.territories[selectedId]?.ownerId === snapshot.myPlayerId && (
+                  <div className="dock-btn-row">
+                    <button
+                      type="button"
+                      className="btn-success flex-1"
+                      onClick={() => reinforceTerritory(selectedId, 1)}
+                    >
+                      +1 su {TERRITORY_BY_ID[selectedId].shortName}
+                    </button>
+                    {game.reinforcementsLeft >= 3 && (
+                      <button
+                        type="button"
+                        className="btn-secondary"
+                        onClick={() => reinforceTerritory(selectedId, 3)}
+                      >
+                        +3
+                      </button>
+                    )}
+                    {game.reinforcementsLeft > 1 && (
+                      <button
+                        type="button"
+                        className="btn-primary"
+                        onClick={() => reinforceTerritory(selectedId, game.reinforcementsLeft)}
+                      >
+                        Tutte ({game.reinforcementsLeft})
+                      </button>
+                    )}
+                  </div>
+                )}
+              </>
             )}
           </div>
         ) : game.phase === 'ATTACK' ? (

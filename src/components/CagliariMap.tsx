@@ -115,7 +115,8 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
     if (pointers.current.size === 1) {
       const dx = e.clientX - gestureRef.current.startX;
       const dy = e.clientY - gestureRef.current.startY;
-      if (Math.hypot(dx, dy) > 7) {
+      const moveThreshold = e.pointerType === 'touch' ? 16 : 7;
+      if (Math.hypot(dx, dy) > moveThreshold) {
         gestureRef.current.moved = true;
       }
       if (gestureRef.current.moved) {

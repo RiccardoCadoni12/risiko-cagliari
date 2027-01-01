@@ -79,6 +79,7 @@ button {
   background: none;
   color: inherit;
   -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
 }
 
 button:disabled {
@@ -110,7 +111,8 @@ input:focus-visible,
 =========================== */
 .btn-primary,
 .btn-secondary,
-.btn-danger {
+.btn-danger,
+.btn-success {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -120,6 +122,55 @@ input:focus-visible,
   font-weight: 700;
   font-size: 0.93rem;
   transition: transform 0.12s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.btn-success {
+  background: var(--emerald);
+  color: #ffffff;
+  box-shadow: 0 3px 10px rgba(28, 124, 84, 0.3);
+}
+
+.btn-success:hover:not(:disabled) {
+  background: #146040;
+}
+
+.btn-success:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.reinforce-chips-row {
+  display: flex;
+  gap: 0.38rem;
+  overflow-x: auto;
+  padding-bottom: 0.15rem;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.reinforce-chips-row::-webkit-scrollbar {
+  display: none;
+}
+
+.reinforce-terr-chip {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  min-block-size: 38px;
+  padding: 0.25rem 0.68rem;
+  border-radius: 999px;
+  background: var(--limestone-card);
+  border: 1.5px solid var(--border-strong);
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.reinforce-terr-chip.selected {
+  background: var(--sea-deep);
+  border-color: var(--sea-deep);
+  color: #fffdf8;
 }
 
 .btn-primary {
