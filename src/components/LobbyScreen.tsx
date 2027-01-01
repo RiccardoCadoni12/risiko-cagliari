@@ -1,0 +1,489 @@
+import React, { useMemo, useState } from 'react';
+import {
+  Bot,
+  Check,
+  Compass,
+  Copy,
+  HelpCircle,
+  Play,
+  Share2,
+  Smartphone,
+  Trash2,
+  UserPlus,
+  Users,
+  Wifi,
+  WifiOff,
+} from 'lucide-react';
+import {
+  COLOR_BY_ID,
+  PLAYER_COLORS,
+  type GameMode,
+  type PlayerColorId,
+} from '../game/types';
+import {
+  getSavedPlayerName,
+  type RoomManager,
+  type SessionSnapshot,
+} from '../net/p2pRoom';
+
+interface LobbyScreenProps {
+  snapshot: SessionSnapshot;
+  manager: RoomManager;
+  initialRoomCode: string;
+  onOpenRules: () => void;
+}
+
+export const LobbyScreen: React.FC<LobbyScreenProps> = ({
+  snapshot,
+  manager,
+  initialRoomCode,
+  onOpenRules,
+}) => {
+  const [name, setName] = useState(() => getSavedPlayerName() || '');
+  const [joinCode, setJoinCode] = useState(initialRoomCode);
+  const [activeTab, setActiveTab] = useState<'create' | 'join' | 'local'>(
+    initialRoomCode ? 'join' : 'create',
+  );
+  const [selectedMode, setSelectedMode] = useState<GameMode>('missions');
+  const [localHumans, setLocalHumans] = useState(1);
+  const [localBots, setLocalBots] = useState(3);
+  const [copied, setCopied] = useState(false);
+
+  const room = snapshot.room;
+  const isHost = snapshot.kind === 'online-host';
+
+  const shareUrl = useMemo(() => {
+    if (!room) return '';
+    return `${window.location.origin}${window.location.pathname}?room=${room.roomCode}`;
+  }, [room]);
+
+  const handleCopyInvite = async () => {
+    if (!shareUrl) return;
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2200);
+    } catch {
+      // fallback: nothing
+    }
+  };
+
+  const handleNativeShare = async () => {
+    if (!room || !shareUrl) return;
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: 'Risiko Cagliari — Unisciti alla partita!',
+          text: `Entra nella mia stanza Risiko Cagliari! Codice: ${room.roomCode}`,
+          url: shareUrl,
+        });
+        return;
+      } catch {
+        // user cancelled
+      }
+    }
+    handleCopyInvite();
+  };
+
+  // === ACTIVE ONLINE LOBBY VIEW ===
+  if (room && room.status === 'lobby') {
+    const me = room.lobbyPlayers.find((p) => p.id === snapshot.myPlayerId);
+    return (
+      <main className="lobby-shell">
+        <div className="lobby-card">
+          <header className="lobby-topbar">
+            <div className="brand-inline">
+              <Compass size={22} aria-hidden="true" />
+              <span>Risiko Cagliari</span>
+            </div>
+            <span
+              className={`conn-pill conn-${snapshot.status}`}
+              aria-live="polite"
+            >
+              {snapshot.status === 'connected' ? (
+                <Wifi size={14} aria-hidden="true" />
+              ) : (
+                <WifiOff size={14} aria-hidden="true" />
+              )}
+              {snapshot.status === 'connected'
+                ? 'Online'
+                : snapshot.status === 'connecting'
+                  ? 'Connessione...'
+                  : snapshot.status === 'reconnecting'
+                    ? 'Riconnessione...'
+                    : 'Errore'}
+            </span>
+          </header>
+
+          <section className="room-code-hero" aria-label="Codice invito stanza">
+            <span className="eyebrow-label">Codice Stanza Online</span>
+            <div className="room-code-display">{room.roomCode}</div>
+            <p className="room-code-sub">
+              Invia il link ai tuoi amici su WhatsApp: si collegheranno dal loro cellulare in un
+              tocco!
+            </p>
+            <div className="invite-actions">
+              <button type="button" className="btn-primary" onClick={handleNativeShare}>
+                <Share2 size={17} aria-hidden="true" />
+                Condividi Invito
+              </button>
+              <button type="button" className="btn-secondary" onClick={handleCopyInvite}>
+                {copied ? <Check size={17} aria-hidden="true" /> : <Copy size={17} aria-hidden="true" />}
+                {copied ? 'Link Copiato!' : 'Copia Link'}
+              </button>
+            </div>
+          </section>
+
+          {snapshot.error && (
+            <div className="alert-banner" role="alert">
+              <span>{snapshot.error}</span>
+              <button type="button" onClick={() => manager.clearError()} aria-label="Chiudi avviso">
+                ×
+              </button>
+            </div>
+          )}
+
+          {/* Color picker for current user */}
+          {me && (
+            <section className="color-picker-block">
+              <span className="field-label">Il tuo colore armate</span>
+              <div className="color-swatches">
+                {PLAYER_COLORS.map((c) => {
+                  const isMine = me.color === c.id;
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      className={`color-swatch-btn ${isMine ? 'selected' : ''}`}
+                      style={{ '--swatch': c.fill } as React.CSSProperties}
+                      onClick={() => manager.selectColor(c.id as PlayerColorId)}
+                      aria-label={`Scegli colore ${c.name}`}
+                      aria-pressed={isMine}
+                    >
+                      <span className="swatch-dot" />
+                      <span>{c.name.split(' ')[0]}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
+          {/* Players in room */}
+          <section className="players-block">
+            <div className="players-header">
+              <h2 className="section-heading">
+                <Users size={17} aria-hidden="true" /> Giocatori ({room.lobbyPlayers.length}/4)
+              </h2>
+              {isHost && room.lobbyPlayers.length < 4 && (
+                <button
+                  type="button"
+                  className="btn-ghost-sm"
+                  onClick={() => manager.addBot()}
+                >
+                  <Bot size={15} aria-hidden="true" /> + Aggiungi Bot
+                </button>
+              )}
+            </div>
+
+            <ul className="lobby-players-list">
+              {room.lobbyPlayers.map((p) => {
+                const col = COLOR_BY_ID[p.color];
+                return (
+                  <li key={p.id} className="lobby-player-item">
+                    <span
+                      className="player-avatar"
+                      style={{ background: col.fill }}
+                      aria-hidden="true"
+                    >
+                      {p.isBot ? <Bot size={16} /> : p.name.slice(0, 1).toUpperCase()}
+                    </span>
+                    <div className="lobby-player-meta">
+                      <strong>
+                        {p.name}
+                        {p.id === snapshot.myPlayerId ? ' (Tu)' : ''}
+                      </strong>
+                      <span>
+                        {col.name} · {p.isHost ? 'Host' : p.isBot ? 'IA Bot' : p.connected ? 'Connesso' : 'Offline'}
+                      </span>
+                    </div>
+                    {isHost && !p.isHost && (
+                      <button
+                        type="button"
+                        className="icon-remove-btn"
+                        onClick={() => manager.removePlayer(p.id)}
+                        aria-label={`Rimuovi ${p.name}`}
+                      >
+                        <Trash2 size={16} aria-hidden="true" />
+                      </button>
+                    )}
+                  </li>
+                );
+              })}
+
+              {Array.from({ length: Math.max(0, 4 - room.lobbyPlayers.length) }).map((_, idx) => (
+                <li key={`empty-${idx}`} className="lobby-player-item empty-slot">
+                  <span className="player-avatar empty-avatar" aria-hidden="true">
+                    <UserPlus size={16} />
+                  </span>
+                  <div className="lobby-player-meta">
+                    <strong>In attesa di un giocatore...</strong>
+                    <span>Apri il link da un altro cellulare</span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          {/* Game mode toggle (Host only) */}
+          <section className="mode-block">
+            <span className="field-label">Modalità Vittoria</span>
+            <div className="mode-pills">
+              <button
+                type="button"
+                className={`mode-pill ${room.mode === 'missions' ? 'active' : ''}`}
+                disabled={!isHost}
+                onClick={() => manager.setGameMode('missions')}
+              >
+                Obiettivi Segreti
+              </button>
+              <button
+                type="button"
+                className={`mode-pill ${room.mode === 'domination' ? 'active' : ''}`}
+                disabled={!isHost}
+                onClick={() => manager.setGameMode('domination')}
+              >
+                Dominio Totale
+              </button>
+            </div>
+          </section>
+
+          <footer className="lobby-footer-actions">
+            {isHost ? (
+              <button
+                type="button"
+                className="btn-primary full-width btn-lg"
+                disabled={room.lobbyPlayers.length < 2}
+                onClick={() => manager.startGame()}
+              >
+                <Play size={18} aria-hidden="true" />
+                {room.lobbyPlayers.length < 2
+                  ? 'Attendi almeno 1 altro giocatore (o aggiungi un Bot)'
+                  : `Inizia Partita (${room.lobbyPlayers.length} giocatori)`}
+              </button>
+            ) : (
+              <div className="waiting-host-note">
+                In attesa che l’host avvii la battaglia per Cagliari...
+              </div>
+            )}
+
+            <button
+              type="button"
+              className="btn-link"
+              onClick={() => manager.leaveRoom()}
+            >
+              Esci dalla stanza
+            </button>
+          </footer>
+        </div>
+      </main>
+    );
+  }
+
+  // === HOME / LANDING SCREEN ===
+  return (
+    <main className="lobby-shell">
+      <div className="lobby-card home-card">
+        <header className="home-hero">
+          <div className="crest-mark" aria-hidden="true">
+            <Compass size={32} />
+          </div>
+          <h1 className="home-title">Risiko Cagliari</h1>
+          <p className="home-subtitle">
+            Conquista tutti i <strong>32 quartieri</strong> di Casteddu, da Castello al Poetto, da
+            Pirri a Giorgino. Partite online fino a 4 cellulari.
+          </p>
+        </header>
+
+        {snapshot.error && (
+          <div className="alert-banner" role="alert">
+            <span>{snapshot.error}</span>
+            <button type="button" onClick={() => manager.clearError()} aria-label="Chiudi avviso">
+              ×
+            </button>
+          </div>
+        )}
+
+        <div className="field-group">
+          <label htmlFor="player-name-input" className="field-label">
+            Il tuo nome comandante
+          </label>
+          <input
+            id="player-name-input"
+            type="text"
+            className="text-input"
+            placeholder="Es. Efisio, Eleonora, Gigi..."
+            maxLength={18}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            autoComplete="nickname"
+          />
+        </div>
+
+        <nav className="segmented-tabs" aria-label="Modalità di gioco">
+          <button
+            type="button"
+            className={`seg-tab ${activeTab === 'create' ? 'active' : ''}`}
+            onClick={() => setActiveTab('create')}
+          >
+            <Smartphone size={16} aria-hidden="true" />
+            Crea Online
+          </button>
+          <button
+            type="button"
+            className={`seg-tab ${activeTab === 'join' ? 'active' : ''}`}
+            onClick={() => setActiveTab('join')}
+          >
+            <Users size={16} aria-hidden="true" />
+            Entra
+          </button>
+          <button
+            type="button"
+            className={`seg-tab ${activeTab === 'local' ? 'active' : ''}`}
+            onClick={() => setActiveTab('local')}
+          >
+            <Bot size={16} aria-hidden="true" />
+            Locale / Bot
+          </button>
+        </nav>
+
+        {activeTab === 'create' && (
+          <section className="tab-panel">
+            <div className="mode-pills">
+              <button
+                type="button"
+                className={`mode-pill ${selectedMode === 'missions' ? 'active' : ''}`}
+                onClick={() => setSelectedMode('missions')}
+              >
+                Obiettivi Segreti
+              </button>
+              <button
+                type="button"
+                className={`mode-pill ${selectedMode === 'domination' ? 'active' : ''}`}
+                onClick={() => setSelectedMode('domination')}
+              >
+                Dominio Totale
+              </button>
+            </div>
+            <p className="panel-note">
+              Crea una stanza gratuita con codice a 4 lettere e invita fino a 3 amici dai loro
+              telefoni tramite link WhatsApp.
+            </p>
+            <button
+              type="button"
+              className="btn-primary full-width btn-lg"
+              disabled={snapshot.status === 'connecting'}
+              onClick={() => manager.hostOnlineRoom(name || 'Giocatore 1', selectedMode)}
+            >
+              <Play size={18} aria-hidden="true" />
+              {snapshot.status === 'connecting' ? 'Creazione stanza...' : 'Crea Stanza 4 Giocatori'}
+            </button>
+          </section>
+        )}
+
+        {activeTab === 'join' && (
+          <section className="tab-panel">
+            <div className="field-group">
+              <label htmlFor="room-code-input" className="field-label">
+                Codice stanza (4 caratteri)
+              </label>
+              <input
+                id="room-code-input"
+                type="text"
+                className="text-input code-input"
+                placeholder="ES. CA7K"
+                maxLength={6}
+                value={joinCode}
+                onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
+                autoCapitalize="characters"
+                autoCorrect="off"
+                spellCheck={false}
+              />
+            </div>
+            <button
+              type="button"
+              className="btn-primary full-width btn-lg"
+              disabled={snapshot.status === 'connecting' || joinCode.trim().length < 4}
+              onClick={() => manager.joinOnlineRoom(joinCode, name || 'Giocatore')}
+            >
+              <Users size={18} aria-hidden="true" />
+              {snapshot.status === 'connecting' ? 'Connessione alla stanza...' : 'Entra nella Stanza'}
+            </button>
+          </section>
+        )}
+
+        {activeTab === 'local' && (
+          <section className="tab-panel">
+            <div className="local-pickers">
+              <div className="picker-row">
+                <span>Giocatori umani (stesso telefono)</span>
+                <div className="stepper">
+                  {[1, 2, 3, 4].map((n) => (
+                    <button
+                      key={n}
+                      type="button"
+                      className={`step-btn ${localHumans === n ? 'active' : ''}`}
+                      onClick={() => {
+                        setLocalHumans(n);
+                        setLocalBots((b) => Math.min(b, 4 - n));
+                      }}
+                    >
+                      {n}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="picker-row">
+                <span>Avversari Bot IA</span>
+                <div className="stepper">
+                  {[0, 1, 2, 3].map((b) => {
+                    const disabled = localHumans + b > 4 || localHumans + b < 2;
+                    return (
+                      <button
+                        key={b}
+                        type="button"
+                        disabled={disabled}
+                        className={`step-btn ${localBots === b ? 'active' : ''}`}
+                        onClick={() => setLocalBots(b)}
+                      >
+                        {b}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+            <button
+              type="button"
+              className="btn-primary full-width btn-lg"
+              disabled={localHumans + localBots < 2}
+              onClick={() =>
+                manager.startLocalLobby(name || 'Comandante', localHumans, localBots, selectedMode)
+              }
+            >
+              <Play size={18} aria-hidden="true" />
+              Avvia Partita ({localHumans + localBots} giocatori)
+            </button>
+          </section>
+        )}
+
+        <footer className="home-footer">
+          <button type="button" className="btn-link" onClick={onOpenRules}>
+            <HelpCircle size={16} aria-hidden="true" />
+            Regole rapide & Zone di Cagliari
+          </button>
+        </footer>
+      </div>
+    </main>
+  );
+};
