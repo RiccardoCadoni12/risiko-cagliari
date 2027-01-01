@@ -557,6 +557,7 @@ function drawCard(state: GameState, player: Player, rng: () => number): Territor
 }
 
 function checkAnyVictory(state: GameState): void {
+  if (state.phase === 'GAME_OVER' && state.winnerId) return;
   // Official Risiko priority: check active turn player first, then remaining players
   const orderedIndices = [
     state.currentPlayerIndex,
@@ -900,7 +901,7 @@ export function applyAction(
         lastEv.totalDefenderLosses = totalDefLosses;
         state.lastCombat = lastEv;
 
-        if (!defender?.eliminated) {
+        if (!state.winnerId && !defender?.eliminated) {
           addLog(
             state,
             lastEv.conquered
@@ -934,7 +935,10 @@ export function applyAction(
       if (state.phase !== 'ATTACK') {
         return { state: prevState, error: 'Non sei nella fase Attacco.' };
       }
-      state.phase = 'FORTIFY';
+      checkAnyVictory(state);
+      if (!state.winnerId) {
+        state.phase = 'FORTIFY';
+      }
       return { state };
     }
 
@@ -960,7 +964,10 @@ export function applyAction(
         `🛡️ ${player.name} sposta ${amount} armate da ${TERRITORY_BY_ID[action.fromId].name} a ${TERRITORY_BY_ID[action.toId].name}.`,
         'info',
       );
-      advanceTurn(state, rng);
+      checkAnyVictory(state);
+      if (!state.winnerId) {
+        advanceTurn(state, rng);
+      }
       return { state };
     }
 

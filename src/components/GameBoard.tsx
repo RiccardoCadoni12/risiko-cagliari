@@ -35,6 +35,7 @@ import {
   RoomInfoModal,
   SYMBOL_META,
   StartBriefingModal,
+  VictoryModal,
   ZonesModal,
 } from './Modals';
 
@@ -59,21 +60,39 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
   const [cardToast, setCardToast] = useState<string | null>(null);
 
   const [openModal, setOpenModal] = useState<
-    'none' | 'briefing' | 'cards' | 'mission' | 'zones' | 'info'
+    'none' | 'briefing' | 'cards' | 'mission' | 'zones' | 'info' | 'victory'
   >('briefing');
   const [showCombatToast, setShowCombatToast] = useState(false);
 
   const seenGameId = useRef<string>(game.id);
   const seenCardIds = useRef<Set<string> | null>(null);
+  const announcedVictoryGameId = useRef<string | null>(null);
 
   useEffect(() => {
     if (seenGameId.current !== game.id) {
       seenGameId.current = game.id;
       seenCardIds.current = null;
+      announcedVictoryGameId.current = null;
       setCardToast(null);
       setOpenModal('briefing');
     }
   }, [game.id]);
+
+  // Immediately celebrate victory on ALL phones as soon as someone completes their objective!
+  useEffect(() => {
+    if (game.phase !== 'GAME_OVER' || !game.winnerId) return;
+    if (announcedVictoryGameId.current === game.id) return;
+    announcedVictoryGameId.current = game.id;
+    setShowCombatToast(false);
+    setOpenModal('victory');
+    if ('vibrate' in navigator) {
+      try {
+        navigator.vibrate([80, 50, 140]);
+      } catch {
+        // ignore
+      }
+    }
+  }, [game.phase, game.winnerId, game.id]);
 
   const currentPlayer = game.players[game.currentPlayerIndex];
   const isMyTurn =
@@ -581,8 +600,19 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
           })}
         </div>
 
-        {/* 3-Step Visual Phase Stepper */}
-        {game.phase !== 'GAME_OVER' && (
+        {/* 3-Step Visual Phase Stepper (or Golden Victory Banner when GAME_OVER) */}
+        {game.phase === 'GAME_OVER' && winner ? (
+          <button
+            type="button"
+            className="victory-top-banner"
+            onClick={() => setOpenModal('victory')}
+          >
+            <Trophy size={16} aria-hidden="true" />
+            <span>
+              <strong>{winner.name} ha vinto!</strong> — Tocca per vedere l&apos;obiettivo
+            </span>
+          </button>
+        ) : (
           <div className="phase-stepper" aria-label="Fase del turno">
             {PHASE_STEPS.map((step) => {
               const isActive = game.phase === step.key;
@@ -1153,6 +1183,18 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
         isHost={isHost}
         myPlayerId={snapshot.myPlayerId}
         onToggleBotTakeover={(pid) => manager.togglePlayerBotTakeover(pid)}
+        onLeave={() => {
+          setOpenModal('none');
+          manager.leaveRoom();
+        }}
+      />
+      <VictoryModal
+        open={openModal === 'victory'}
+        onClose={() => setOpenModal('none')}
+        game={game}
+        myPlayerId={snapshot.myPlayerId}
+        canRestart={snapshot.kind !== 'online-client'}
+        onRestart={() => manager.restartGame()}
         onLeave={() => {
           setOpenModal('none');
           manager.leaveRoom();

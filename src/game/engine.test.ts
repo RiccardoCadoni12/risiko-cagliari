@@ -472,4 +472,54 @@ describe('Risiko Grande Cagliari Engine', () => {
     expect(state.phase).toBe('REINFORCE');
     expect(state.players[state.currentPlayerIndex].id).not.toBe(active.id);
   });
+
+  it('triggers GAME_OVER immediately on conquering final continent territory and on completing presidio_18 via FORTIFY', () => {
+    // 1. Zones mission (casteddu_quartu) wins immediately on conquering the last missing territory
+    const s1 = createInitialGameState(SAMPLE_4_PLAYERS, 'missions', () => 0.42);
+    const active = s1.players[s1.currentPlayerIndex];
+    const other = s1.players[(s1.currentPlayerIndex + 1) % s1.players.length];
+    active.missionId = 'casteddu_quartu';
+    s1.phase = 'ATTACK';
+    s1.reinforcementsLeft = 0;
+
+    for (const tid of [...ZONE_TERRITORIES.cagliari_centro, ...ZONE_TERRITORIES.quartu]) {
+      s1.territories[tid] = { ownerId: active.id, armies: 3 };
+    }
+    // Leave only Marina in enemy hands, attacked from Castello
+    s1.territories.marina = { ownerId: other.id, armies: 1 };
+    s1.territories.castello = { ownerId: active.id, armies: 6 };
+
+    let idx = 0;
+    const rigged = () => (idx++ < 3 ? 0.99 : 0.01);
+    const res1 = applyAction(s1, active.id, { type: 'ATTACK', fromId: 'castello', toId: 'marina' }, rigged);
+    expect(res1.error).toBeUndefined();
+    expect(res1.state.phase).toBe('GAME_OVER');
+    expect(res1.state.winnerId).toBe(active.id);
+    expect(res1.state.winReason).toContain('Cuore di Casteddu');
+
+    // 2. presidio_18 wins immediately on FORTIFY moving 1 army onto the 18th territory
+    const s2 = createInitialGameState(SAMPLE_4_PLAYERS, 'missions', () => 0.42);
+    const p2Active = s2.players[s2.currentPlayerIndex];
+    const p2Other = s2.players[(s2.currentPlayerIndex + 1) % s2.players.length];
+    p2Active.missionId = 'presidio_18';
+    s2.phase = 'FORTIFY';
+    s2.reinforcementsLeft = 0;
+
+    // Assign everything to other first, then give p2Active 18 territories (17 with 2+, 1 with 1)
+    for (const t of TERRITORIES) {
+      s2.territories[t.id] = { ownerId: p2Other.id, armies: 2 };
+    }
+    const chosen18 = ['castello', 'marina', ...TERRITORIES.map((t) => t.id).filter((id) => id !== 'castello' && id !== 'marina').slice(0, 16)];
+    for (const tid of chosen18) {
+      s2.territories[tid] = { ownerId: p2Active.id, armies: 2 };
+    }
+    s2.territories.castello = { ownerId: p2Active.id, armies: 4 };
+    s2.territories.marina = { ownerId: p2Active.id, armies: 1 };
+
+    const res2 = applyAction(s2, p2Active.id, { type: 'FORTIFY', fromId: 'castello', toId: 'marina', amount: 1 });
+    expect(res2.error).toBeUndefined();
+    expect(res2.state.phase).toBe('GAME_OVER');
+    expect(res2.state.winnerId).toBe(p2Active.id);
+    expect(res2.state.winReason).toContain('Presidio Metropolitano');
+  });
 });

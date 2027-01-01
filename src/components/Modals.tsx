@@ -394,17 +394,21 @@ interface MissionModalProps {
 export const MissionModal: React.FC<MissionModalProps> = ({ open, onClose, me, game }) => {
   const mission = me?.missionId ? MISSION_BY_ID[me.missionId] : null;
   const owned = me ? getPlayerTerritories(game, me.id) : [];
+  const ownedSet = new Set(owned);
   const controlledZones = me ? getControlledZones(game, me.id) : [];
   const controlledSet = new Set(controlledZones);
   const twoArmiesCount = owned.filter((id) => (game.territories[id]?.armies ?? 0) >= 2).length;
+  const oneArmyTerritories = owned.filter((id) => (game.territories[id]?.armies ?? 0) < 2);
 
   const targetPlayer =
     mission?.type === 'eliminate_color' && mission.targetColor
       ? game.players.find((p) => p.color === mission.targetColor)
       : null;
+  const targetRemainingTerrs = targetPlayer ? getPlayerTerritories(game, targetPlayer.id).length : 0;
   const eliminatedByOther = Boolean(
     targetPlayer && targetPlayer.eliminated && targetPlayer.eliminatedBy !== me?.id,
   );
+  const iWon = game.phase === 'GAME_OVER' && game.winnerId === me?.id;
 
   return (
     <NativeModal open={open} onClose={onClose} title="Carta Obiettivo Segreto" id="mission-modal">
@@ -412,7 +416,7 @@ export const MissionModal: React.FC<MissionModalProps> = ({ open, onClose, me, g
         <div className="mission-card-box">
           <div className="mission-badge">
             <Award size={20} aria-hidden="true" />
-            <span>Carta Segreta — solo sul tuo telefono</span>
+            <span>{iWon ? '🏆 OBIETTIVO COMPLETATO!' : 'Carta Segreta — solo sul tuo telefono'}</span>
           </div>
           <h2 className="mission-heading">{mission.title}</h2>
           <p className="mission-desc">{mission.description}</p>
@@ -420,35 +424,82 @@ export const MissionModal: React.FC<MissionModalProps> = ({ open, onClose, me, g
           {mission.type === 'zones' && mission.requiredZones && (
             <ul className="mission-zones-checklist" role="list">
               {mission.requiredZones.map((zid) => {
+                const tids = ZONE_TERRITORIES[zid];
+                const ownedInZone = tids.filter((tid) => ownedSet.has(tid)).length;
+                const missingNames = tids
+                  .filter((tid) => !ownedSet.has(tid))
+                  .map((tid) => TERRITORY_BY_ID[tid].shortName);
                 const done = controlledSet.has(zid);
                 return (
-                  <li key={zid} className={done ? 'is-done' : ''}>
-                    <span>{done ? '✅' : '⬜'}</span>
-                    <span>{ZONE_BY_ID[zid].name}</span>
+                  <li key={zid} className={`mission-zone-item ${done ? 'is-done' : ''}`}>
+                    <div className="mission-zone-row">
+                      <span>{done ? '✅' : '⬜'}</span>
+                      <strong>{ZONE_BY_ID[zid].name}</strong>
+                      <span className="mission-zone-count">
+                        {ownedInZone}/{tids.length}
+                      </span>
+                    </div>
+                    {!done && (
+                      <span className="mission-missing-list">
+                        Mancano: {missingNames.join(', ')}
+                      </span>
+                    )}
                   </li>
                 );
               })}
               {mission.plusExtraZone && (
                 <li
-                  className={
+                  className={`mission-zone-item ${
                     controlledZones.length >= mission.requiredZones.length + 1 ? 'is-done' : ''
-                  }
+                  }`}
                 >
-                  <span>
-                    {controlledZones.length >= mission.requiredZones.length + 1 ? '✅' : '⬜'}
-                  </span>
-                  <span>+ 1 altro continente a scelta</span>
+                  <div className="mission-zone-row">
+                    <span>
+                      {controlledZones.length >= mission.requiredZones.length + 1 ? '✅' : '⬜'}
+                    </span>
+                    <strong>+ 1 altro continente completo a scelta</strong>
+                  </div>
                 </li>
               )}
             </ul>
           )}
 
-          {mission.type === 'territories_two_armies' && (
+          {mission.type === 'territories_count' && (
             <p className="mission-sub-status">
-              Territori presidiati con ≥2 armate:{' '}
+              Progresso conquista:{' '}
               <strong>
-                {twoArmiesCount} / {mission.minTerritories ?? 18}
+                {owned.length} / {mission.minTerritories ?? 24} territori
               </strong>
+            </p>
+          )}
+
+          {mission.type === 'territories_two_armies' && (
+            <div className="mission-sub-block">
+              <p className="mission-sub-status">
+                Territori presidiati con ≥2 armate:{' '}
+                <strong>
+                  {twoArmiesCount} / {mission.minTerritories ?? 18}
+                </strong>
+              </p>
+              {owned.length >= (mission.minTerritories ?? 18) &&
+                twoArmiesCount < (mission.minTerritories ?? 18) &&
+                oneArmyTerritories.length > 0 && (
+                  <span className="mission-missing-list">
+                    Hai già {owned.length} territori! Aggiungi +1 armata su quelli con 1 armata:{' '}
+                    {oneArmyTerritories
+                      .slice(0, 6)
+                      .map((id) => TERRITORY_BY_ID[id].shortName)
+                      .join(', ')}
+                  </span>
+                )}
+            </div>
+          )}
+
+          {mission.type === 'eliminate_color' && targetPlayer && !targetPlayer.eliminated && (
+            <p className="mission-sub-status">
+              Bersaglio: <strong>{targetPlayer.name}</strong> ({COLOR_BY_ID[targetPlayer.color].name})
+              — <strong>{targetRemainingTerrs}</strong>{' '}
+              {targetRemainingTerrs === 1 ? 'territorio rimasto' : 'territori rimasti'}
             </p>
           )}
 
@@ -474,6 +525,111 @@ export const MissionModal: React.FC<MissionModalProps> = ({ open, onClose, me, g
       ) : (
         <p className="modal-hint">Nessun obiettivo disponibile.</p>
       )}
+    </NativeModal>
+  );
+};
+
+interface VictoryModalProps {
+  open: boolean;
+  onClose: () => void;
+  game: ClientGameView;
+  myPlayerId: string;
+  canRestart: boolean;
+  onRestart: () => void;
+  onLeave: () => void;
+}
+
+export const VictoryModal: React.FC<VictoryModalProps> = ({
+  open,
+  onClose,
+  game,
+  myPlayerId,
+  canRestart,
+  onRestart,
+  onLeave,
+}) => {
+  const winner = game.winnerId ? game.players.find((p) => p.id === game.winnerId) : null;
+  const winnerColor = winner ? COLOR_BY_ID[winner.color] : COLOR_BY_ID.rosso;
+  const winnerMission = winner?.missionId ? MISSION_BY_ID[winner.missionId] : null;
+  const isMeWinner = Boolean(winner && winner.id === myPlayerId);
+
+  return (
+    <NativeModal
+      open={open}
+      onClose={onClose}
+      title={isMeWinner ? '🏆 Hai vinto la partita!' : '🏆 Partita Terminata!'}
+      id="victory-modal"
+    >
+      {winner && (
+        <div className="victory-hero-card" style={{ '--win-col': winnerColor.fill } as React.CSSProperties}>
+          <div className="victory-trophy-badge" aria-hidden="true">
+            🏆
+          </div>
+          <h2 className="victory-winner-name">
+            {isMeWinner ? `Vittoria, ${winner.name}!` : `${winner.name} ha vinto!`}
+          </h2>
+          <span className="victory-color-tag">{winnerColor.name}</span>
+          <p className="victory-reason-text">{game.winReason}</p>
+          {winnerMission && (
+            <div className="victory-mission-reveal">
+              <span className="eyebrow-dark">Obiettivo completato</span>
+              <strong>{winnerMission.title}</strong>
+              <p>{winnerMission.description}</p>
+            </div>
+          )}
+        </div>
+      )}
+
+      <div className="victory-all-missions">
+        <span className="field-label">Obiettivi segreti rivelati</span>
+        <ul className="players-score-list">
+          {game.players.map((p) => {
+            const m = p.missionId ? MISSION_BY_ID[p.missionId] : null;
+            const terrs = getPlayerTerritories(game, p.id);
+            const armies = terrs.reduce((sum, id) => sum + (game.territories[id]?.armies ?? 0), 0);
+            const isWin = p.id === game.winnerId;
+            return (
+              <li key={p.id} className={`score-row ${isWin ? 'is-winner-row' : ''}`}>
+                <span
+                  className="player-dot"
+                  style={{ background: COLOR_BY_ID[p.color].fill }}
+                  aria-hidden="true"
+                />
+                <div className="score-name">
+                  <strong>
+                    {isWin ? '🏆 ' : ''}
+                    {p.name} ({terrs.length} terr. · {armies} arm.)
+                  </strong>
+                  <span>{m ? `${m.title}: ${m.description}` : 'Obiettivo'}</span>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+
+      <div className="victory-modal-actions">
+        {canRestart && (
+          <button
+            type="button"
+            className="btn-primary full-width btn-lg"
+            onClick={() => {
+              onClose();
+              onRestart();
+            }}
+          >
+            <Play size={18} aria-hidden="true" /> Gioca Nuova Partita
+          </button>
+        )}
+        <div className="dock-btn-row">
+          <button type="button" className="btn-secondary flex-1" onClick={onClose}>
+            Guarda Mappa
+          </button>
+          <button type="button" className="btn-danger flex-1" onClick={onLeave}>
+            Torna al Menu
+          </button>
+        </div>
+      </div>
     </NativeModal>
   );
 };

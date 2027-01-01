@@ -2252,3 +2252,148 @@ dialog.app-modal::backdrop {
     grid-template-columns: repeat(2, 1fr);
   }
 }
+
+/* ===========================
+   VICTORY MODAL & MISSION BREAKDOWN
+=========================== */
+.victory-top-banner {
+  width: 100%;
+  min-block-size: 38px;
+  padding: 0.35rem 0.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  background: linear-gradient(90deg, #b87409 0%, #e09f24 50%, #b87409 100%);
+  color: #ffffff;
+  font-size: 0.82rem;
+  font-weight: 700;
+  border-top: 1px solid rgba(255, 255, 255, 0.3);
+}
+
+.victory-hero-card {
+  background: linear-gradient(155deg, #fffdf8 0%, #faeccd 100%);
+  border: 2.5px solid var(--win-col, var(--gold));
+  border-radius: var(--radius-md);
+  padding: 1.15rem 1rem;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.victory-trophy-badge {
+  font-size: 2.6rem;
+  line-height: 1;
+}
+
+.victory-winner-name {
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  color: var(--sea-deep);
+}
+
+.victory-color-tag {
+  background: var(--win-col, var(--cagliari-blue));
+  color: #ffffff;
+  font-size: 0.76rem;
+  font-weight: 800;
+  padding: 0.18rem 0.65rem;
+  border-radius: 999px;
+}
+
+.victory-reason-text {
+  margin: 0.15rem 0 0;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.victory-mission-reveal {
+  margin-top: 0.35rem;
+  width: 100%;
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-sm);
+  padding: 0.65rem 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.eyebrow-dark {
+  font-size: 0.68rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #825204;
+}
+
+.victory-mission-reveal p {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--ink-muted);
+}
+
+.victory-all-missions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.is-winner-row {
+  border-color: var(--gold) !important;
+  background: var(--gold-soft) !important;
+}
+
+.victory-modal-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.mission-zone-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.18rem;
+  padding: 0.42rem 0.55rem;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.65);
+  border: 1px solid var(--border-soft);
+}
+
+.mission-zone-item.is-done {
+  background: #e5f7ee;
+  border-color: rgba(28, 124, 84, 0.35);
+}
+
+.mission-zone-row {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.84rem;
+}
+
+.mission-zone-count {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--ink-muted);
+}
+
+.mission-missing-list {
+  display: block;
+  font-size: 0.75rem;
+  color: var(--cagliari-red-dark);
+  font-weight: 600;
+  line-height: 1.35;
+  padding-left: 1.4rem;
+}
+
+.mission-sub-block {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
