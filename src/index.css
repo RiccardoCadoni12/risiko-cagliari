@@ -798,6 +798,7 @@ input:focus-visible,
   background: var(--sea-deep);
   position: relative;
   overflow: hidden;
+  overscroll-behavior: none;
 }
 
 .game-header-wrap {
@@ -807,6 +808,8 @@ input:focus-visible,
   min-inline-size: 0;
   max-inline-size: 100%;
   box-shadow: 0 3px 12px rgba(7, 22, 38, 0.18);
+  touch-action: manipulation;
+  overscroll-behavior: none;
 }
 
 .game-topbar {
@@ -1019,6 +1022,28 @@ input:focus-visible,
   flex: 1;
   text-align: left;
   min-inline-size: 0;
+}
+
+.player-pill-cards {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.02rem 0.24rem;
+  border-radius: 999px;
+  background: var(--limestone-warm);
+  border: 1px solid var(--border-soft);
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  font-weight: 800;
+  color: var(--sea-deep);
+  line-height: 1.25;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.player-pill-cards.has-tris-ready {
+  background: #fef3c7;
+  border-color: rgba(217, 119, 6, 0.45);
+  color: #92400e;
 }
 
 .player-pill-stat {
@@ -1792,6 +1817,8 @@ input:focus-visible,
   min-inline-size: 0;
   max-inline-size: 100%;
   box-shadow: 0 -4px 16px rgba(7, 22, 38, 0.22);
+  touch-action: manipulation;
+  overscroll-behavior: none;
 }
 
 .dock-stack {
@@ -2943,20 +2970,25 @@ dialog.app-modal::backdrop {
   }
 
   .players-strip {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 0.18rem;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.18rem 0.24rem;
     padding: 0.16rem 0.32rem;
   }
 
   .player-pill {
-    min-block-size: 24px;
-    padding: 0.12rem 0.26rem;
-    gap: 0.18rem;
-    font-size: 0.65rem;
+    min-block-size: 22px;
+    padding: 0.1rem 0.32rem;
+    gap: 0.22rem;
+    font-size: 0.66rem;
+  }
+
+  .player-pill-cards {
+    font-size: 0.59rem;
+    padding: 0.01rem 0.22rem;
   }
 
   .player-pill-stat {
-    font-size: 0.62rem;
+    font-size: 0.63rem;
   }
 
   .phase-stepper {

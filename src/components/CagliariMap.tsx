@@ -26,7 +26,7 @@ interface Transform {
 }
 
 const MIN_SCALE = 0.85;
-const MAX_SCALE = 3.2;
+const MAX_SCALE = 4.2;
 
 const CONTINENT_PILLS: { x: number; y: number; text: string; width: number }[] = [
   { x: 56, y: 830, text: 'CAPOTERRA (+2)', width: 134 },
@@ -89,14 +89,54 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
     const rect = containerRef.current?.getBoundingClientRect();
     const w = rect?.width ?? 400;
     const h = rect?.height ?? 400;
-    const maxOffsetX = Math.max(48, (w * (scale - 0.85)) / 1.45);
-    const maxOffsetY = Math.max(48, (h * (scale - 0.85)) / 1.45);
+    const maxOffsetX = Math.max(48, (w * (scale - 0.85)) / 1.35);
+    const maxOffsetY = Math.max(48, (h * (scale - 0.85)) / 1.35);
     return {
       scale,
       x: Math.max(-maxOffsetX, Math.min(maxOffsetX, next.x)),
       y: Math.max(-maxOffsetY, Math.min(maxOffsetY, next.y)),
     };
   }, []);
+
+  // Non-passive native wheel & iOS Safari gesture listeners: guarantees zooming ALWAYS moves
+  // ONLY the map inside .map-stage and NEVER zooms the page or HUD!
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+
+    const onNativeWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const rect = el.getBoundingClientRect();
+      const cx = e.clientX - (rect.left + rect.width / 2);
+      const cy = e.clientY - (rect.top + rect.height / 2);
+      const step = e.ctrlKey ? Math.exp(-e.deltaY * 0.01) : e.deltaY < 0 ? 1.12 : 0.89;
+      setTransform((prev) => {
+        const nextScale = Math.max(MIN_SCALE, Math.min(MAX_SCALE, prev.scale * step));
+        const ratio = nextScale / prev.scale;
+        return clampTransform({
+          scale: nextScale,
+          x: cx - (cx - prev.x) * ratio,
+          y: cy - (cy - prev.y) * ratio,
+        });
+      });
+    };
+
+    const preventSafariGesture = (e: Event) => {
+      e.preventDefault();
+    };
+
+    el.addEventListener('wheel', onNativeWheel, { passive: false });
+    el.addEventListener('gesturestart', preventSafariGesture, { passive: false });
+    el.addEventListener('gesturechange', preventSafariGesture, { passive: false });
+    el.addEventListener('gestureend', preventSafariGesture, { passive: false });
+    return () => {
+      el.removeEventListener('wheel', onNativeWheel);
+      el.removeEventListener('gesturestart', preventSafariGesture);
+      el.removeEventListener('gesturechange', preventSafariGesture);
+      el.removeEventListener('gestureend', preventSafariGesture);
+    };
+  }, [clampTransform]);
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if ((e.target as HTMLElement).closest('button')) return;
@@ -154,12 +194,21 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
       const midX = (pts[0].x + pts[1].x) / 2;
       const midY = (pts[0].y + pts[1].y) / 2;
       const factor = dist / gestureRef.current.pinchDist;
-      const nextScale = gestureRef.current.pinchScale * factor;
+      const nextScale = Math.max(
+        MIN_SCALE,
+        Math.min(MAX_SCALE, gestureRef.current.pinchScale * factor),
+      );
+      const rect = containerRef.current?.getBoundingClientRect();
+      const originX = rect ? gestureRef.current.pinchMidX - (rect.left + rect.width / 2) : 0;
+      const originY = rect ? gestureRef.current.pinchMidY - (rect.top + rect.height / 2) : 0;
+      const ratio = nextScale / gestureRef.current.pinchScale;
+      const panDx = midX - gestureRef.current.pinchMidX;
+      const panDy = midY - gestureRef.current.pinchMidY;
       setTransform(() =>
         clampTransform({
           scale: nextScale,
-          x: gestureRef.current.startTx + (midX - gestureRef.current.pinchMidX),
-          y: gestureRef.current.startTy + (midY - gestureRef.current.pinchMidY),
+          x: originX - (originX - gestureRef.current.startTx) * ratio + panDx,
+          y: originY - (originY - gestureRef.current.startTy) * ratio + panDy,
         }),
       );
     }
@@ -170,12 +219,6 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
     if (pointers.current.size < 2) {
       gestureRef.current.pinchDist = null;
     }
-  };
-
-  const handleWheel = (e: React.WheelEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    const factor = e.deltaY < 0 ? 1.12 : 0.89;
-    setTransform((prev) => clampTransform({ ...prev, scale: prev.scale * factor }));
   };
 
   const { playerColorMap, playerNameMap } = useMemo(() => {
@@ -249,7 +292,6 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
       onPointerCancel={handlePointerUp}
-      onWheel={handleWheel}
     >
       <svg
         className="cagliari-svg"

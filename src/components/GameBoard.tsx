@@ -184,6 +184,35 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
     return () => window.clearTimeout(timer);
   }, []);
 
+  // Lock page-level pinch/ctrl-wheel zoom so zooming ALWAYS moves ONLY the map, never the HUD
+  useEffect(() => {
+    const preventPinchZoom = (e: Event) => {
+      e.preventDefault();
+    };
+    const preventMultiTouchZoom = (e: TouchEvent) => {
+      if (e.touches.length > 1) {
+        e.preventDefault();
+      }
+    };
+    const preventCtrlWheelZoom = (e: WheelEvent) => {
+      if (e.ctrlKey || e.metaKey) {
+        e.preventDefault();
+      }
+    };
+    document.addEventListener('gesturestart', preventPinchZoom, { passive: false });
+    document.addEventListener('gesturechange', preventPinchZoom, { passive: false });
+    document.addEventListener('gestureend', preventPinchZoom, { passive: false });
+    document.addEventListener('touchmove', preventMultiTouchZoom, { passive: false });
+    window.addEventListener('wheel', preventCtrlWheelZoom, { passive: false });
+    return () => {
+      document.removeEventListener('gesturestart', preventPinchZoom);
+      document.removeEventListener('gesturechange', preventPinchZoom);
+      document.removeEventListener('gestureend', preventPinchZoom);
+      document.removeEventListener('touchmove', preventMultiTouchZoom);
+      window.removeEventListener('wheel', preventCtrlWheelZoom);
+    };
+  }, []);
+
   useEffect(() => {
     return () => {
       if (attackCooldownTimer.current !== null) {
@@ -901,16 +930,24 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
                 className={`player-pill ${isTurn ? 'is-active' : ''} ${showEliminated ? 'is-out' : ''} ${isOffline ? 'is-offline' : ''}`}
                 style={{ '--p-col': col.fill } as React.CSSProperties}
                 onClick={() => setOpenModal('info')}
-                aria-label={`${p.name}: ${showEliminated ? 'eliminato' : `${st.territories} territori, ${st.armies} armate`}`}
+                aria-label={`${p.name}: ${showEliminated ? 'eliminato' : `${p.cardCount} carte, ${st.territories} territori, ${st.armies} armate`}`}
               >
                 <span className="player-pill-dot" aria-hidden="true" />
                 <span className="player-pill-name">{p.name}</span>
                 {showEliminated ? (
                   <span className="player-pill-stat">OUT</span>
                 ) : (
-                  <span className="player-pill-stat">
-                    {st.territories}·{st.armies}
-                  </span>
+                  <>
+                    <span
+                      className={`player-pill-cards ${p.cardCount >= 3 ? 'has-tris-ready' : ''}`}
+                      title={`${p.cardCount} carte territorio`}
+                    >
+                      🃏{p.cardCount}
+                    </span>
+                    <span className="player-pill-stat">
+                      {st.territories}·{st.armies}
+                    </span>
+                  </>
                 )}
                 {(p.isBot || p.botTakeover) && !showEliminated && (
                   <Bot size={11} className="player-pill-ico" aria-hidden="true" />
