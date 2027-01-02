@@ -275,6 +275,14 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
             <stop offset="55%" stopColor="#1F9EB3" />
             <stop offset="100%" stopColor="#14738B" />
           </linearGradient>
+          <linearGradient id="lighthouse-beam-grad" x1="0%" y1="50%" x2="100%" y2="50%">
+            <stop offset="0%" stopColor="#FFE88A" stopOpacity="0.62" />
+            <stop offset="55%" stopColor="#FFE88A" stopOpacity="0.16" />
+            <stop offset="100%" stopColor="#FFE88A" stopOpacity="0" />
+          </linearGradient>
+          <clipPath id="dolphin-waterline-clip">
+            <rect x="-46" y="-44" width="92" height="46" />
+          </clipPath>
           <filter id="land-shadow" x="-8%" y="-8%" width="116%" height="116%">
             <feDropShadow dx="0" dy="6" stdDeviation="8" floodColor="#071726" floodOpacity="0.48" />
           </filter>
@@ -302,12 +310,44 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
           </marker>
         </defs>
 
-        {/* LAYER 1: SEA, LAGOON & COMPASS ROSE */}
+        {/* LAYER 1: LIVING MEDITERRANEAN SEA, DRIFTING WAVES, SUN GLINTS & COMPASS ROSE */}
         <rect x="-320" y="-250" width="2120" height="1400" fill="url(#sea-grad)" />
 
-        <g opacity="0.15" fill="none" stroke="#9BD0F5" strokeWidth="1.2" aria-hidden="true">
-          <path d="M 140 792 Q 360 704 540 722 T 940 755 T 1410 740" />
-          <path d="M 120 826 Q 370 742 570 765 T 980 795 T 1430 780" />
+        <g fill="none" stroke="#9BD0F5" strokeWidth="1.25" aria-hidden="true" pointerEvents="none">
+          <path
+            d="M 80 792 Q 360 704 540 722 T 940 755 T 1450 740"
+            className="sea-wave-drift sea-wave-1"
+          />
+          <path
+            d="M 60 826 Q 370 742 570 765 T 980 795 T 1470 780"
+            className="sea-wave-drift sea-wave-2"
+          />
+          <path
+            d="M 210 688 Q 410 662 600 682 T 1050 698 T 1430 684"
+            className="sea-wave-drift sea-wave-3"
+          />
+        </g>
+
+        {/* Subtle twinkling Mediterranean sunlight glints on open water */}
+        <g pointerEvents="none" aria-hidden="true">
+          {[
+            { x: 356, y: 716, d: '0s' },
+            { x: 582, y: 774, d: '-2.1s' },
+            { x: 878, y: 712, d: '-4.4s' },
+            { x: 1112, y: 752, d: '-1.3s' },
+            { x: 1244, y: 794, d: '-3.5s' },
+            { x: 146, y: 744, d: '-5.2s' },
+            { x: 966, y: 644, d: '-2.8s' },
+          ].map((glint, i) => (
+            <g key={`glint-${i}`} transform={`translate(${glint.x}, ${glint.y})`}>
+              <path
+                d="M -6 0 L 0 -1.6 L 6 0 L 0 1.6 Z M 0 -4 L 1.1 0 L 0 4 L -1.1 0 Z"
+                fill="#E0F7FF"
+                className="sea-sun-glint"
+                style={{ animationDelay: glint.d }}
+              />
+            </g>
+          ))}
         </g>
 
         <path
@@ -337,8 +377,8 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
           </text>
         </g>
 
-        {/* LAYER 1B: SOFT MEDITERRANEAN SHALLOW-WATER COASTLINE HALO */}
-        <g pointerEvents="none" aria-hidden="true" opacity="0.24">
+        {/* LAYER 1B: SOFT ANIMATED MEDITERRANEAN SHALLOW-WATER COASTLINE HALO */}
+        <g pointerEvents="none" aria-hidden="true" className="coast-tide-shimmer">
           {TERRITORIES.map((t) => (
             <path
               key={`coast-${t.id}`}
@@ -467,20 +507,21 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
           })}
         </g>
 
-        {/* LAYER 2B: STAGNO DI MOLENTARGIUS REALISTIC FLAMINGOS & MEDITERRANEAN SOARING SEAGULLS */}
+        {/* LAYER 2B: LIVING CAGLIARI WILDLIFE & COASTAL LIFE (FLAMINGOS, DOLPHINS, SAILBOATS, LIGHTHOUSES, SOARING SEAGULLS) */}
         <g pointerEvents="none" aria-hidden="true">
-          {/* Gentle turquoise ripples & salt-pan lines inside the open Molentargius lagoon */}
-          <g stroke="#DCF9FD" strokeWidth="1.25" strokeLinecap="round" opacity="0.78" fill="none">
+          {/* Gentle drifting turquoise ripples inside Stagno di Molentargius */}
+          <g stroke="#DCF9FD" strokeWidth="1.25" strokeLinecap="round" opacity="0.78" fill="none" className="lagoon-ripple-drift">
             <path d="M 796 456 Q 808 452 820 456" />
             <path d="M 791 495 Q 808 491 826 495" />
             <path d="M 788 536 Q 808 532 828 536" />
             <path d="M 796 547 Q 808 544 820 547" opacity="0.62" />
           </g>
 
-          {/* Realistic Greater Flamingo #1 — standing gracefully on one bent leg in Molentargius */}
+          {/* Animated Greater Flamingo #1 — standing gracefully on one bent leg in Molentargius */}
           <g transform="translate(809, 476) scale(1.18)">
-            {/* Subtle water reflection ring */}
-            <ellipse cx="-1" cy="14.5" rx="6.2" ry="1.6" fill="none" stroke="#E0FAFD" strokeWidth="0.9" opacity="0.75" />
+            {/* Expanding concentric water reflection rings */}
+            <ellipse cx="-1" cy="14.5" rx="6.2" ry="1.6" fill="none" stroke="#E0FAFD" strokeWidth="0.9" className="lagoon-ripple-ring" />
+            <ellipse cx="-1" cy="14.5" rx="6.2" ry="1.6" fill="none" stroke="#E0FAFD" strokeWidth="0.75" className="lagoon-ripple-ring lagoon-ripple-ring-2" />
             {/* Articulated slender wading legs (one standing, one tucked) */}
             <path
               d="M -1.4 3.5 L -1.8 8.8 L -1 14.3 M 0.8 3.6 L 2.2 8.2 L -1.2 9.4"
@@ -497,30 +538,31 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
               stroke="#FFF2F6"
               strokeWidth="0.55"
             />
-            {/* Folded rose-coral wing coverts & dark primary feather tips */}
             <path
               d="M -5.8 1.5 C -3.6 -1.5, 1.8 -1.8, 4.3 0.1 C 2.2 2.4, -2.5 2.9, -5.8 1.5 Z"
               fill="#F25C8A"
             />
             <path d="M -7.4 1.9 L -4.2 1.2 L -4.8 3.1 Z" fill="#2A1D2B" opacity="0.88" />
-            {/* Graceful S-curved neck & head */}
-            <path
-              d="M 4.1 -0.6 C 6.8 -2.8, 6.2 -7.4, 4.1 -9.4 C 3.2 -10.3, 4.2 -12.1, 6.1 -11.9"
-              fill="none"
-              stroke="#FF9EBC"
-              strokeWidth="2.1"
-              strokeLinecap="round"
-            />
-            <ellipse cx="6.2" cy="-11.7" rx="2.1" ry="1.6" fill="#FFB3C9" />
-            {/* Authentic curved flamingo bill: pale base + black hooked tip + eye */}
-            <path d="M 7.8 -12.1 C 9.4 -11.9, 10.1 -10.8, 9.8 -9.4 L 8.2 -10.6 Z" fill="#FFE0EB" />
-            <path d="M 9.2 -11.2 C 10.1 -10.6, 10.2 -9.6, 9.6 -8.8 L 8.7 -9.9 Z" fill="#18202C" />
-            <circle cx="6.7" cy="-12" r="0.55" fill="#18202C" />
+            {/* Gently swaying S-curved neck, head & authentic hooked bill */}
+            <g className="flamingo-neck-sway">
+              <path
+                d="M 4.1 -0.6 C 6.8 -2.8, 6.2 -7.4, 4.1 -9.4 C 3.2 -10.3, 4.2 -12.1, 6.1 -11.9"
+                fill="none"
+                stroke="#FF9EBC"
+                strokeWidth="2.1"
+                strokeLinecap="round"
+              />
+              <ellipse cx="6.2" cy="-11.7" rx="2.1" ry="1.6" fill="#FFB3C9" />
+              <path d="M 7.8 -12.1 C 9.4 -11.9, 10.1 -10.8, 9.8 -9.4 L 8.2 -10.6 Z" fill="#FFE0EB" />
+              <path d="M 9.2 -11.2 C 10.1 -10.6, 10.2 -9.6, 9.6 -8.8 L 8.7 -9.9 Z" fill="#18202C" />
+              <circle cx="6.7" cy="-12" r="0.55" fill="#18202C" />
+            </g>
           </g>
 
-          {/* Realistic Greater Flamingo #2 — facing left, foraging in lower lagoon */}
+          {/* Animated Greater Flamingo #2 — facing left, foraging in lower lagoon */}
           <g transform="translate(804, 520) scale(-1.05, 1.05)">
-            <ellipse cx="-1" cy="14" rx="5.8" ry="1.5" fill="none" stroke="#E0FAFD" strokeWidth="0.9" opacity="0.72" />
+            <ellipse cx="-1" cy="14" rx="5.8" ry="1.5" fill="none" stroke="#E0FAFD" strokeWidth="0.9" className="lagoon-ripple-ring lagoon-ripple-ring-2" />
+            <ellipse cx="-1" cy="14" rx="5.8" ry="1.5" fill="none" stroke="#E0FAFD" strokeWidth="0.7" className="lagoon-ripple-ring" />
             <path
               d="M -1.4 3.5 L -1.6 8.8 L -0.9 13.8 M 0.9 3.6 L 0.2 8.7 L 1.2 13.6"
               fill="none"
@@ -540,68 +582,192 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
               fill="#EE5584"
             />
             <path d="M -7.3 1.9 L -4.1 1.2 L -4.7 3.0 Z" fill="#2A1D2B" opacity="0.88" />
-            <path
-              d="M 4.0 -0.5 C 7.0 -2.4, 7.6 -6.2, 5.6 -8.4 C 4.6 -9.4, 5.6 -10.8, 7.3 -10.4"
-              fill="none"
-              stroke="#FF9EBC"
-              strokeWidth="2.0"
-              strokeLinecap="round"
-            />
-            <ellipse cx="7.4" cy="-10.2" rx="2.0" ry="1.5" fill="#FFB3C9" />
-            <path d="M 8.9 -10.5 C 10.4 -10.1, 10.9 -9.0, 10.5 -7.8 L 9.1 -9.0 Z" fill="#FFE0EB" />
-            <path d="M 10.1 -9.6 C 10.9 -9.0, 10.9 -8.0, 10.3 -7.3 L 9.5 -8.3 Z" fill="#18202C" />
-            <circle cx="7.8" cy="-10.5" r="0.52" fill="#18202C" />
+            <g className="flamingo-neck-sway flamingo-neck-sway-2">
+              <path
+                d="M 4.0 -0.5 C 7.0 -2.4, 7.6 -6.2, 5.6 -8.4 C 4.6 -9.4, 5.6 -10.8, 7.3 -10.4"
+                fill="none"
+                stroke="#FF9EBC"
+                strokeWidth="2.0"
+                strokeLinecap="round"
+              />
+              <ellipse cx="7.4" cy="-10.2" rx="2.0" ry="1.5" fill="#FFB3C9" />
+              <path d="M 8.9 -10.5 C 10.4 -10.1, 10.9 -9.0, 10.5 -7.8 L 9.1 -9.0 Z" fill="#FFE0EB" />
+              <path d="M 10.1 -9.6 C 10.9 -9.0, 10.9 -8.0, 10.3 -7.3 L 9.5 -8.3 Z" fill="#18202C" />
+              <circle cx="7.8" cy="-10.5" r="0.52" fill="#18202C" />
+            </g>
           </g>
 
-          {/* Realistic Soaring Mediterranean Seagulls (Gabbiani) gliding over Golfo degli Angeli & Mar Mediterraneo */}
+          {/* Rotating Golden Lighthouse Beams on Capo Sant'Elia & Capo Carbonara */}
           {[
-            { x: 468, y: 696, scale: 1.05, rot: -10 },
-            { x: 506, y: 712, scale: 0.78, rot: -4 },
-            { x: 992, y: 682, scale: 0.96, rot: 8 },
-            { x: 1030, y: 668, scale: 0.72, rot: 14 },
-          ].map((gull, idx) => (
+            { x: 766, y: 744, beamClass: 'lighthouse-sweep' },
+            { x: 1356, y: 738, beamClass: 'lighthouse-sweep lighthouse-sweep-2' },
+          ].map((lh, idx) => (
+            <g key={`lighthouse-${idx}`} transform={`translate(${lh.x}, ${lh.y})`}>
+              <polygon
+                points="0,0 78,-17 78,17"
+                fill="url(#lighthouse-beam-grad)"
+                className={lh.beamClass}
+              />
+              <circle r="4.2" fill="#FFF2A8" opacity="0.35" className="lighthouse-dot" />
+              <circle r="2.2" fill="#FFFBE0" stroke="#D97706" strokeWidth="0.7" />
+            </g>
+          ))}
+
+          {/* Smoothly Cruising Mediterranean Sailboats in Golfo degli Angeli */}
+          {[
+            { x: 390, y: 690, scale: 0.92, dir: 'east' as const, delay: '-8s' },
+            { x: 1090, y: 744, scale: 0.84, dir: 'west' as const, delay: '-19s' },
+          ].map((boat, idx) => (
+            <g key={`boat-${idx}`} transform={`translate(${boat.x}, ${boat.y})`}>
+              <g
+                className={boat.dir === 'east' ? 'sailboat-cruise-east' : 'sailboat-cruise-west'}
+                style={{ animationDelay: boat.delay }}
+              >
+                <g transform={`scale(${boat.dir === 'west' ? -boat.scale : boat.scale}, ${boat.scale})`}>
+                  {/* Soft sea wake behind the hull */}
+                  <path
+                    d="M -26 5.5 Q -16 4.2, -9 5.5 M -22 7.5 Q -13 6.5, -8 7"
+                    fill="none"
+                    stroke="#BCEEFF"
+                    strokeWidth="1.05"
+                    strokeLinecap="round"
+                    opacity="0.6"
+                  />
+                  <g className="sailboat-rock">
+                    {/* Hull */}
+                    <path d="M -9 3.5 L 10 3.5 L 7.5 7 L -7.5 7 Z" fill="#F8FAFC" stroke="#1E3A5F" strokeWidth="0.7" />
+                    <path d="M -8 5.2 L 8.8 5.2" stroke="#D9483B" strokeWidth="0.85" />
+                    {/* Mast */}
+                    <line x1="-0.5" y1="3.5" x2="-0.5" y2="-14.5" stroke="#E2E8F0" strokeWidth="0.9" />
+                    {/* Mainsail & jib */}
+                    <path d="M -1 -13.5 C -4.5 -8, -6.5 -2, -7.8 2.5 L -1 2.5 Z" fill="#FFFFFF" stroke="#CBD5E1" strokeWidth="0.45" />
+                    <path d="M 0.2 -12.5 C 4.2 -7, 6.8 -2, 8.8 2.5 L 0.2 2.5 Z" fill="#F0F9FF" stroke="#BAE6FD" strokeWidth="0.45" />
+                  </g>
+                </g>
+              </g>
+            </g>
+          ))}
+
+          {/* Arc-Leaping Bottlenose Dolphins in Golfo degli Angeli & Mar Mediterraneo */}
+          {[
+            { x: 486, y: 706, scale: 1.08, flip: 1, delay: '-1.5s', dur: '9.5s' },
+            { x: 526, y: 720, scale: 0.84, flip: 1, delay: '-2.15s', dur: '9.5s' },
+            { x: 1018, y: 672, scale: 1.0, flip: -1, delay: '-5.8s', dur: '11.2s' },
+          ].map((d, idx) => (
             <g
-              key={`gull-${idx}`}
-              transform={`translate(${gull.x}, ${gull.y}) rotate(${gull.rot}) scale(${gull.scale})`}
-              opacity="0.92"
+              key={`dolphin-${idx}`}
+              transform={`translate(${d.x}, ${d.y}) scale(${d.flip * d.scale}, ${d.scale})`}
             >
-              {/* Soft shadow on sea surface */}
-              <path
-                d="M -13 6 Q -6 2, 0 5 Q 6 2, 13 6 Q 6 5, 0 7 Q -6 5, -13 6 Z"
-                fill="#07192B"
-                opacity="0.28"
-              />
-              {/* Back wing (soft light gray) */}
-              <path
-                d="M 1 -0.5 C 5.5 -6.5, 11.5 -7.8, 17 -4.2 C 12.5 -3.6, 8.2 -2.2, 4 0.8 Z"
-                fill="#DCE6F0"
-                stroke="#8EA5BC"
-                strokeWidth="0.45"
-              />
-              {/* Back wing black primary tip */}
-              <path d="M 12.6 -5.7 C 14.5 -5.4, 16.0 -4.8, 17.2 -4.1 C 15.4 -3.9, 13.7 -4.1, 12.2 -4.4 Z" fill="#1E293B" />
-              {/* Streamlined white seagull body & fanned tail */}
-              <path
-                d="M -7.5 1.8 L -3.5 0.6 C -1.2 -0.6, 3.2 -0.9, 6.2 0.2 C 4.5 1.8, 0.2 2.4, -3.6 2.1 L -7.8 2.8 Z"
-                fill="#FFFFFF"
-                stroke="#B8C8D8"
-                strokeWidth="0.4"
-              />
-              {/* Golden seagull beak */}
-              <path d="M 5.9 0.0 L 8.2 0.6 L 5.8 1.0 Z" fill="#F5B82E" />
-              <circle cx="5.2" cy="0.3" r="0.45" fill="#1E293B" />
-              {/* Foreground cambered wing (white underside + slate-gray mantle + crisp black tip) */}
-              <path
-                d="M -2.2 0.6 C -7.2 -5.8, -14.2 -7.4, -19.5 -3.4 C -14.2 -2.8, -8.5 -1.1, -3.2 1.6 Z"
-                fill="#F8FBFF"
-                stroke="#9BB0C4"
-                strokeWidth="0.45"
-              />
-              <path
-                d="M -2.8 0.3 C -7.5 -4.6, -13.2 -5.9, -17.4 -3.5 C -13.4 -3.6, -8.4 -2.2, -3.5 0.6 Z"
-                fill="#B8C9DA"
-              />
-              <path d="M -14.6 -5.0 C -16.8 -4.7, -18.5 -4.0, -19.6 -3.3 C -17.6 -3.0, -15.6 -3.2, -13.8 -3.6 Z" fill="#1E293B" />
+              {/* Exit & entry white water-surface splashes */}
+              <g transform="translate(-14, 2)">
+                <ellipse
+                  rx="7.5"
+                  ry="2.2"
+                  fill="none"
+                  stroke="#D8F8FF"
+                  strokeWidth="1.2"
+                  className="dolphin-splash-out"
+                  style={{ animationDelay: d.delay, animationDuration: d.dur }}
+                />
+              </g>
+              <g transform="translate(15, 2)">
+                <ellipse
+                  rx="8.5"
+                  ry="2.4"
+                  fill="none"
+                  stroke="#E8FBFF"
+                  strokeWidth="1.35"
+                  className="dolphin-splash-in"
+                  style={{ animationDelay: d.delay, animationDuration: d.dur }}
+                />
+              </g>
+              {/* Clipped cleanly at waterline so dolphin breaks out of sea & dives back under */}
+              <g clipPath="url(#dolphin-waterline-clip)">
+                <g
+                  className="dolphin-arc"
+                  style={{ animationDelay: d.delay, animationDuration: d.dur }}
+                >
+                  {/* Sleek arched bottlenose dolphin silhouette */}
+                  <path
+                    d="M -14 3.5 C -10 -3.2, -1 -6.2, 8.2 -2.4 C 11.4 -1.0, 14.2 0.2, 16.2 1.4 C 13.6 2.2, 11.2 1.8, 9.2 1.4 C 4.2 -0.2, -3.5 0.6, -9.8 4.4 L -15.4 6.8 L -12.6 3.5 L -16.2 1.2 Z"
+                    fill="#5C9EC9"
+                    stroke="#DDF4FF"
+                    strokeWidth="0.6"
+                    strokeLinejoin="round"
+                  />
+                  {/* Curved dorsal fin */}
+                  <path d="M -1.5 -3.6 C -0.4 -8.2, 2.2 -8.4, 3.6 -3.8 Z" fill="#3D78A3" />
+                  {/* Pale silver belly highlight */}
+                  <path
+                    d="M -7.5 2.4 C -2.2 -0.4, 4.4 -0.6, 10.2 1.1 C 5.6 1.5, -1.2 1.6, -7.5 2.4 Z"
+                    fill="#CFEBFB"
+                    opacity="0.9"
+                  />
+                  {/* Pectoral fin & eye */}
+                  <path d="M 3.2 0.4 L 0.5 4.2 L 4.8 2.1 Z" fill="#3D78A3" />
+                  <circle cx="10.8" cy="-0.4" r="0.55" fill="#0F172A" />
+                </g>
+              </g>
+            </g>
+          ))}
+
+          {/* Continuously Gliding & Wing-Flapping Mediterranean Seagulls (Gabbiani) */}
+          {[
+            { x: 350, y: 696, scale: 1.02, dir: 'east' as const, delay: '-4s', dur: '25s', flapDelay: '0s' },
+            { x: 386, y: 716, scale: 0.78, dir: 'east' as const, delay: '-5.8s', dur: '25s', flapDelay: '-0.8s' },
+            { x: 430, y: 672, scale: 0.88, dir: 'east' as const, delay: '-16s', dur: '28s', flapDelay: '-1.4s' },
+            { x: 1090, y: 684, scale: 0.96, dir: 'west' as const, delay: '-7s', dur: '27s', flapDelay: '-0.4s' },
+            { x: 1126, y: 666, scale: 0.74, dir: 'west' as const, delay: '-8.9s', dur: '27s', flapDelay: '-1.9s' },
+          ].map((gull, idx) => (
+            <g key={`gull-${idx}`} transform={`translate(${gull.x}, ${gull.y})`}>
+              <g
+                className={gull.dir === 'east' ? 'gull-fly-east' : 'gull-fly-west'}
+                style={{ animationDelay: gull.delay, animationDuration: gull.dur }}
+              >
+                <g className="gull-bob" style={{ animationDelay: gull.flapDelay }}>
+                  <g transform={`scale(${gull.dir === 'west' ? -gull.scale : gull.scale}, ${gull.scale})`}>
+                    {/* Soft shadow gliding on sea surface */}
+                    <path
+                      d="M -13 11 Q -6 7.5, 0 10 Q 6 7.5, 13 11 Q 6 10, 0 12 Q -6 10, -13 11 Z"
+                      fill="#07192B"
+                      opacity="0.22"
+                    />
+                    {/* Flapping back wing */}
+                    <g className="gull-wing-back" style={{ animationDelay: gull.flapDelay }}>
+                      <path
+                        d="M 1 -0.5 C 5.5 -6.5, 11.5 -7.8, 17 -4.2 C 12.5 -3.6, 8.2 -2.2, 4 0.8 Z"
+                        fill="#DCE6F0"
+                        stroke="#8EA5BC"
+                        strokeWidth="0.45"
+                      />
+                      <path d="M 12.6 -5.7 C 14.5 -5.4, 16.0 -4.8, 17.2 -4.1 C 15.4 -3.9, 13.7 -4.1, 12.2 -4.4 Z" fill="#1E293B" />
+                    </g>
+                    {/* Streamlined white seagull body & golden beak */}
+                    <path
+                      d="M -7.5 1.8 L -3.5 0.6 C -1.2 -0.6, 3.2 -0.9, 6.2 0.2 C 4.5 1.8, 0.2 2.4, -3.6 2.1 L -7.8 2.8 Z"
+                      fill="#FFFFFF"
+                      stroke="#B8C8D8"
+                      strokeWidth="0.4"
+                    />
+                    <path d="M 5.9 0.0 L 8.2 0.6 L 5.8 1.0 Z" fill="#F5B82E" />
+                    <circle cx="5.2" cy="0.3" r="0.45" fill="#1E293B" />
+                    {/* Flapping foreground cambered wing */}
+                    <g className="gull-wing-front" style={{ animationDelay: gull.flapDelay }}>
+                      <path
+                        d="M -2.2 0.6 C -7.2 -5.8, -14.2 -7.4, -19.5 -3.4 C -14.2 -2.8, -8.5 -1.1, -3.2 1.6 Z"
+                        fill="#F8FBFF"
+                        stroke="#9BB0C4"
+                        strokeWidth="0.45"
+                      />
+                      <path
+                        d="M -2.8 0.3 C -7.5 -4.6, -13.2 -5.9, -17.4 -3.5 C -13.4 -3.6, -8.4 -2.2, -3.5 0.6 Z"
+                        fill="#B8C9DA"
+                      />
+                      <path d="M -14.6 -5.0 C -16.8 -4.7, -18.5 -4.0, -19.6 -3.3 C -17.6 -3.0, -15.6 -3.2, -13.8 -3.6 Z" fill="#1E293B" />
+                    </g>
+                  </g>
+                </g>
+              </g>
             </g>
           ))}
         </g>

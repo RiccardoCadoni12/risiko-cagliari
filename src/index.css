@@ -3847,5 +3847,465 @@ dialog.app-modal::backdrop {
   grid-column: 1 / -1;
 }
 
+/* ===========================
+   LIVING MEDITERRANEAN MAP ANIMATIONS (60fps GPU-composited)
+   Flamingos · Gliding Seagulls · Leaping Dolphins · Sailboats · Lighthouses · Waves
+=========================== */
+
+/* 1) Sea waves, sun glints & coastal tide breath */
+.sea-wave-drift {
+  opacity: 0.16;
+  animation: sea-wave-glide 16s ease-in-out infinite alternate;
+  will-change: transform, opacity;
+}
+
+.sea-wave-2 {
+  opacity: 0.13;
+  animation-duration: 21s;
+  animation-delay: -6s;
+}
+
+.sea-wave-3 {
+  opacity: 0.11;
+  animation-duration: 18s;
+  animation-delay: -11s;
+}
+
+@keyframes sea-wave-glide {
+  0% {
+    transform: translate3d(-18px, 0, 0);
+    opacity: 0.1;
+  }
+  50% {
+    opacity: 0.22;
+  }
+  100% {
+    transform: translate3d(22px, 3px, 0);
+    opacity: 0.12;
+  }
+}
+
+.sea-sun-glint {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: sea-glint-twinkle 6.4s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes sea-glint-twinkle {
+  0%,
+  100% {
+    opacity: 0.08;
+    transform: scale(0.55);
+  }
+  50% {
+    opacity: 0.72;
+    transform: scale(1.18);
+  }
+}
+
+.coast-tide-shimmer {
+  animation: coast-tide-breath 7.5s ease-in-out infinite;
+}
+
+@keyframes coast-tide-breath {
+  0%,
+  100% {
+    opacity: 0.2;
+  }
+  50% {
+    opacity: 0.34;
+  }
+}
+
+/* 2) Molentargius lagoon ripples & living flamingos */
+.lagoon-ripple-drift {
+  animation: lagoon-water-sway 7s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+@keyframes lagoon-water-sway {
+  from {
+    transform: translate3d(-2.5px, 0, 0);
+  }
+  to {
+    transform: translate3d(2.5px, 0.8px, 0);
+  }
+}
+
+.lagoon-ripple-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: flamingo-ripple-pulse 4.4s ease-out infinite;
+  will-change: transform, opacity;
+}
+
+.lagoon-ripple-ring-2 {
+  animation-delay: -2.2s;
+}
+
+@keyframes flamingo-ripple-pulse {
+  0% {
+    transform: scale(0.75);
+    opacity: 0.82;
+  }
+  70% {
+    opacity: 0.34;
+  }
+  100% {
+    transform: scale(1.65);
+    opacity: 0;
+  }
+}
+
+.flamingo-neck-sway {
+  transform-box: fill-box;
+  transform-origin: 18% 92%;
+  animation: flamingo-forage-sway 5.6s ease-in-out infinite;
+  will-change: transform;
+}
+
+.flamingo-neck-sway-2 {
+  animation-duration: 6.4s;
+  animation-delay: -2.6s;
+}
+
+@keyframes flamingo-forage-sway {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  35% {
+    transform: rotate(7.5deg);
+  }
+  65% {
+    transform: rotate(-3.5deg);
+  }
+}
+
+/* 3) Continuously soaring & wing-flapping Mediterranean Seagulls */
+.gull-fly-east {
+  animation: gull-soar-east 26s linear infinite;
+  will-change: transform, opacity;
+}
+
+.gull-fly-west {
+  animation: gull-soar-west 29s linear infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes gull-soar-east {
+  0% {
+    transform: translate3d(-220px, 28px, 0);
+    opacity: 0;
+  }
+  8% {
+    opacity: 0.94;
+  }
+  50% {
+    transform: translate3d(260px, -16px, 0);
+    opacity: 0.94;
+  }
+  92% {
+    opacity: 0.92;
+  }
+  100% {
+    transform: translate3d(740px, -54px, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes gull-soar-west {
+  0% {
+    transform: translate3d(240px, 22px, 0);
+    opacity: 0;
+  }
+  8% {
+    opacity: 0.92;
+  }
+  50% {
+    transform: translate3d(-230px, -18px, 0);
+    opacity: 0.92;
+  }
+  92% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate3d(-700px, -48px, 0);
+    opacity: 0;
+  }
+}
+
+.gull-bob {
+  animation: gull-thermal-bob 3.2s ease-in-out infinite;
+  will-change: transform;
+}
+
+@keyframes gull-thermal-bob {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -4.5px, 0);
+  }
+}
+
+.gull-wing-front {
+  transform-box: fill-box;
+  transform-origin: 92% 86%;
+  animation: gull-wingbeat-front 2.8s ease-in-out infinite;
+  will-change: transform;
+}
+
+.gull-wing-back {
+  transform-box: fill-box;
+  transform-origin: 10% 88%;
+  animation: gull-wingbeat-back 2.8s ease-in-out infinite;
+  will-change: transform;
+}
+
+@keyframes gull-wingbeat-front {
+  0%,
+  100% {
+    transform: rotate(0deg) scaleY(1);
+  }
+  18% {
+    transform: rotate(15deg) scaleY(0.76);
+  }
+  36% {
+    transform: rotate(-10deg) scaleY(1.08);
+  }
+  54% {
+    transform: rotate(12deg) scaleY(0.8);
+  }
+  74% {
+    transform: rotate(-4deg) scaleY(1.02);
+  }
+}
+
+@keyframes gull-wingbeat-back {
+  0%,
+  100% {
+    transform: rotate(0deg) scaleY(1);
+  }
+  18% {
+    transform: rotate(-14deg) scaleY(0.76);
+  }
+  36% {
+    transform: rotate(9deg) scaleY(1.08);
+  }
+  54% {
+    transform: rotate(-11deg) scaleY(0.8);
+  }
+  74% {
+    transform: rotate(4deg) scaleY(1.02);
+  }
+}
+
+/* 4) Arc-leaping Dolphins emerging & diving through the waterline + foam splash */
+.dolphin-arc {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: dolphin-jump-arc 9.5s cubic-bezier(0.37, 0, 0.63, 1) infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes dolphin-jump-arc {
+  0%,
+  12% {
+    transform: translate3d(-24px, 24px, 0) rotate(-42deg);
+    opacity: 0;
+  }
+  18% {
+    transform: translate3d(-15px, 6px, 0) rotate(-32deg);
+    opacity: 1;
+  }
+  29% {
+    transform: translate3d(0, -14px, 0) rotate(-2deg);
+    opacity: 1;
+  }
+  41% {
+    transform: translate3d(17px, 7px, 0) rotate(36deg);
+    opacity: 1;
+  }
+  49%,
+  100% {
+    transform: translate3d(26px, 25px, 0) rotate(48deg);
+    opacity: 0;
+  }
+}
+
+.dolphin-splash-out {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: dolphin-splash-exit 9.5s ease-out infinite;
+  will-change: transform, opacity;
+}
+
+.dolphin-splash-in {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: dolphin-splash-entry 9.5s ease-out infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes dolphin-splash-exit {
+  0%,
+  14% {
+    transform: scale(0.35);
+    opacity: 0;
+  }
+  21% {
+    transform: scale(0.95);
+    opacity: 0.9;
+  }
+  34%,
+  100% {
+    transform: scale(1.75);
+    opacity: 0;
+  }
+}
+
+@keyframes dolphin-splash-entry {
+  0%,
+  37% {
+    transform: scale(0.35);
+    opacity: 0;
+  }
+  44% {
+    transform: scale(1.05);
+    opacity: 0.95;
+  }
+  58%,
+  100% {
+    transform: scale(1.9);
+    opacity: 0;
+  }
+}
+
+/* 5) Smoothly cruising Mediterranean Sailboats */
+.sailboat-cruise-east {
+  animation: sailboat-glide-east 34s linear infinite;
+  will-change: transform, opacity;
+}
+
+.sailboat-cruise-west {
+  animation: sailboat-glide-west 38s linear infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes sailboat-glide-east {
+  0% {
+    transform: translate3d(-120px, 8px, 0);
+    opacity: 0;
+  }
+  10% {
+    opacity: 0.92;
+  }
+  90% {
+    opacity: 0.92;
+  }
+  100% {
+    transform: translate3d(240px, -10px, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes sailboat-glide-west {
+  0% {
+    transform: translate3d(130px, -6px, 0);
+    opacity: 0;
+  }
+  10% {
+    opacity: 0.9;
+  }
+  90% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate3d(-230px, 12px, 0);
+    opacity: 0;
+  }
+}
+
+.sailboat-rock {
+  transform-box: fill-box;
+  transform-origin: 50% 85%;
+  animation: sailboat-gentle-rock 4.6s ease-in-out infinite;
+  will-change: transform;
+}
+
+@keyframes sailboat-gentle-rock {
+  0%,
+  100% {
+    transform: rotate(-3.5deg) translateY(0px);
+  }
+  50% {
+    transform: rotate(3.5deg) translateY(-1.8px);
+  }
+}
+
+/* 6) Rotating golden Lighthouse beams on Capo Sant'Elia & Capo Carbonara */
+.lighthouse-sweep {
+  transform-box: fill-box;
+  transform-origin: 0% 50%;
+  animation: lighthouse-rotate 13s linear infinite;
+  will-change: transform;
+}
+
+.lighthouse-sweep-2 {
+  animation-duration: 16s;
+  animation-direction: reverse;
+}
+
+@keyframes lighthouse-rotate {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.lighthouse-dot {
+  animation: lighthouse-glow 2.6s ease-in-out infinite;
+}
+
+@keyframes lighthouse-glow {
+  0%,
+  100% {
+    opacity: 0.72;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sea-wave-drift,
+  .sea-sun-glint,
+  .coast-tide-shimmer,
+  .lagoon-ripple-drift,
+  .lagoon-ripple-ring,
+  .flamingo-neck-sway,
+  .gull-fly-east,
+  .gull-fly-west,
+  .gull-bob,
+  .gull-wing-front,
+  .gull-wing-back,
+  .dolphin-arc,
+  .dolphin-splash-out,
+  .dolphin-splash-in,
+  .sailboat-cruise-east,
+  .sailboat-cruise-west,
+  .sailboat-rock,
+  .lighthouse-sweep,
+  .lighthouse-dot {
+    animation: none !important;
+  }
+}
+
+
 
 
