@@ -37,10 +37,12 @@ import {
   isSoundMuted,
   playChatPing,
   playReinforcePop,
+  preloadAudioClips,
   setSoundMuted,
   stopEasterEggAudio,
   unlockAudio,
 } from '../utils/soundFx';
+import { getAllZoneAudioUrls, getAllZonePhotoUrls } from '../data/zoneMedia';
 import { CagliariMap } from './CagliariMap';
 import { ChatDrawer } from './ChatDrawer';
 import { CombatBanner } from './CombatBanner';
@@ -167,6 +169,19 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
       window.removeEventListener('touchend', onFirstGesture);
       window.removeEventListener('click', onFirstGesture);
     };
+  }, []);
+
+  // Preload & pre-decode all Cagliari zone MP3s and photos into RAM right after initial paint
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      preloadAudioClips(getAllZoneAudioUrls());
+      for (const photoUrl of getAllZonePhotoUrls()) {
+        const img = new Image();
+        img.decoding = 'async';
+        img.src = photoUrl;
+      }
+    }, 450);
+    return () => window.clearTimeout(timer);
   }, []);
 
   useEffect(() => {

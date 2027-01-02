@@ -107,6 +107,8 @@ export function unlockAudio(): void {
   } catch {
     // ignore
   }
+  // Decode any already-downloaded zone MP3 clips into RAM for <5ms playback
+  decodeAllFetchedClips();
 }
 
 function getNoiseBuffer(ctx: AudioContext): AudioBuffer {
@@ -294,10 +296,125 @@ export function playChatPing(): void {
 // =====================================================================
 
 let activeEasterGain: GainNode | null = null;
+let activeBufferSource: AudioBufferSourceNode | null = null;
 let activeCustomAudio: HTMLAudioElement | null = null;
 let activeUtterance: SpeechSynthesisUtterance | null = null;
 let pendingSpeechTimer: number | null = null;
 let longNoiseBuffer: AudioBuffer | null = null;
+
+interface DecodedClip {
+  buffer: AudioBuffer;
+  startOffsetSec: number;
+}
+
+const rawClipCache = new Map<string, ArrayBuffer>();
+const rawClipInFlight = new Map<string, Promise<ArrayBuffer | null>>();
+const decodedClipCache = new Map<string, DecodedClip>();
+const decodeInFlight = new Set<string>();
+const htmlAudioCache = new Map<string, HTMLAudioElement>();
+
+/** Find the very first audible sample (skipping MP3 encoder padding / leading silence up to 0.9s) */
+function computeTrimStartSec(buffer: AudioBuffer): number {
+  try {
+    const sr = buffer.sampleRate;
+    const maxScan = Math.min(buffer.length, Math.floor(sr * 0.9));
+    const channels = Math.min(buffer.numberOfChannels, 2);
+    const threshold = 0.014;
+    for (let i = 0; i < maxScan; i += 8) {
+      for (let c = 0; c < channels; c++) {
+        if (Math.abs(buffer.getChannelData(c)[i]) >= threshold) {
+          return Math.max(0, i / sr - 0.012);
+        }
+      }
+    }
+  } catch {
+    // ignore
+  }
+  return 0;
+}
+
+function fetchRawClip(url: string): Promise<ArrayBuffer | null> {
+  const existing = rawClipCache.get(url);
+  if (existing) return Promise.resolve(existing);
+  const inflight = rawClipInFlight.get(url);
+  if (inflight) return inflight;
+
+  const p = fetch(url)
+    .then((res) => (res.ok ? res.arrayBuffer() : null))
+    .then((buf) => {
+      if (buf) rawClipCache.set(url, buf);
+      rawClipInFlight.delete(url);
+      return buf;
+    })
+    .catch(() => {
+      rawClipInFlight.delete(url);
+      return null;
+    });
+  rawClipInFlight.set(url, p);
+  return p;
+}
+
+function decodeClipIntoCache(url: string, ctx: AudioContext): Promise<DecodedClip | null> {
+  const cached = decodedClipCache.get(url);
+  if (cached) return Promise.resolve(cached);
+  if (decodeInFlight.has(url)) return Promise.resolve(null);
+  const raw = rawClipCache.get(url);
+  if (!raw) return Promise.resolve(null);
+
+  decodeInFlight.add(url);
+  // Copy ArrayBuffer because decodeAudioData detaches the passed buffer
+  const copy = raw.slice(0);
+  return ctx
+    .decodeAudioData(copy)
+    .then((buffer) => {
+      const entry: DecodedClip = {
+        buffer,
+        startOffsetSec: computeTrimStartSec(buffer),
+      };
+      decodedClipCache.set(url, entry);
+      decodeInFlight.delete(url);
+      return entry;
+    })
+    .catch(() => {
+      decodeInFlight.delete(url);
+      return null;
+    });
+}
+
+function decodeAllFetchedClips(): void {
+  if (!audioCtx || audioCtx.state === 'closed') return;
+  const ctx = audioCtx;
+  for (const url of rawClipCache.keys()) {
+    if (!decodedClipCache.has(url)) {
+      void decodeClipIntoCache(url, ctx);
+    }
+  }
+}
+
+/**
+ * Preload & pre-decode all zone MP3 clips into RAM in the background so attacks
+ * trigger audio in < 5ms with zero network lag and zero leading silence.
+ */
+export function preloadAudioClips(urls: string[]): void {
+  if (typeof window === 'undefined' || urls.length === 0) return;
+  for (const url of urls) {
+    if (!htmlAudioCache.has(url)) {
+      try {
+        const el = new Audio();
+        el.preload = 'auto';
+        el.src = url;
+        htmlAudioCache.set(url, el);
+      } catch {
+        // ignore
+      }
+    }
+    void fetchRawClip(url).then((buf) => {
+      if (buf && audioCtx && audioCtx.state !== 'closed') {
+        void decodeClipIntoCache(url, audioCtx);
+      }
+    });
+  }
+}
 
 function getLongNoiseBuffer(ctx: AudioContext): AudioBuffer {
   if (longNoiseBuffer && longNoiseBuffer.sampleRate === ctx.sampleRate) {
@@ -336,6 +453,16 @@ export function stopEasterEggAudio(): void {
     window.clearTimeout(pendingSpeechTimer);
     pendingSpeechTimer = null;
   }
+  if (activeBufferSource) {
+    try {
+      activeBufferSource.onended = null;
+      activeBufferSource.stop();
+      activeBufferSource.disconnect();
+    } catch {
+      // ignore
+    }
+    activeBufferSource = null;
+  }
   if (activeCustomAudio) {
     try {
       activeCustomAudio.pause();
@@ -366,7 +493,25 @@ export function stopEasterEggAudio(): void {
   activeUtterance = null;
 }
 
-/** Try playing an optional local MP3 clip; if missing or blocked, invoke fallback */
+function playDecodedClip(ctx: AudioContext, clip: DecodedClip, onEnded?: () => void): void {
+  stopEasterEggAudio();
+  const src = ctx.createBufferSource();
+  src.buffer = clip.buffer;
+  const gain = ctx.createGain();
+  gain.gain.value = 0.96;
+  src.connect(gain);
+  gain.connect(ctx.destination);
+  activeBufferSource = src;
+  activeEasterGain = gain;
+  src.onended = () => {
+    if (activeBufferSource === src) activeBufferSource = null;
+    if (activeEasterGain === gain) activeEasterGain = null;
+    onEnded?.();
+  };
+  src.start(0, clip.startOffsetSec);
+}
+
+/** Play a local MP3 clip with <5ms latency via pre-decoded Web Audio buffer (falling back cleanly to HTMLAudio / synth) */
 export function playOptionalClipOrFallback(
   clipUrl: string,
   onFallback: () => void,
@@ -375,10 +520,53 @@ export function playOptionalClipOrFallback(
   if (typeof window === 'undefined' || isSoundMuted()) return;
   ensureAudioSessionPlayback();
   stopEasterEggAudio();
+
+  // Fast path A: already pre-decoded in RAM -> instant 0-latency Web Audio playback (with leading silence skipped!)
+  const preDecoded = decodedClipCache.get(clipUrl);
+  if (preDecoded) {
+    withRunningContext((ctx) => {
+      playDecodedClip(ctx, preDecoded, onEnded);
+    });
+    return;
+  }
+
+  // Fast path B: raw ArrayBuffer already fetched -> decode in ~15ms and play immediately
+  if (rawClipCache.has(clipUrl)) {
+    withRunningContext((ctx) => {
+      void decodeClipIntoCache(clipUrl, ctx).then((decoded) => {
+        if (decoded && !isSoundMuted()) {
+          playDecodedClip(ctx, decoded, onEnded);
+        } else {
+          playViaHtmlAudio(clipUrl, onFallback, onEnded);
+        }
+      });
+    });
+    return;
+  }
+
+  // Path C: still downloading -> kick off background decode for next time & play via cached HTMLAudio now
+  void fetchRawClip(clipUrl).then((buf) => {
+    if (buf && audioCtx && audioCtx.state !== 'closed') {
+      void decodeClipIntoCache(clipUrl, audioCtx);
+    }
+  });
+  playViaHtmlAudio(clipUrl, onFallback, onEnded);
+}
+
+function playViaHtmlAudio(
+  clipUrl: string,
+  onFallback: () => void,
+  onEnded?: () => void,
+): void {
   try {
-    const audio = new Audio(clipUrl);
+    const audio = htmlAudioCache.get(clipUrl) ?? new Audio(clipUrl);
     audio.preload = 'auto';
     audio.volume = 0.95;
+    try {
+      audio.currentTime = 0;
+    } catch {
+      // ignore if metadata not loaded yet
+    }
     activeCustomAudio = audio;
     let fellBack = false;
     const triggerFallback = () => {

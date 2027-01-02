@@ -68,6 +68,16 @@ export function getZoneMedia(kind: ZoneEasterEggKind): ZoneMediaBundle {
   };
 }
 
+/** Returns every bundled MP3/audio asset URL so the game can pre-decode them into RAM */
+export function getAllZoneAudioUrls(): string[] {
+  return Object.values(AUDIO_GLOB);
+}
+
+/** Returns every bundled character photo URL for instant 0ms image preloading */
+export function getAllZonePhotoUrls(): string[] {
+  return Object.values(IMAGE_GLOB);
+}
+
 /**
  * Maps attacked territory IDs to their Cagliari local Easter egg:
  * 1. San Michele -> Kekkeddu ("Lillilalla al burro!")
