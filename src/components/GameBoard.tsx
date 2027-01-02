@@ -144,6 +144,8 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
   );
   const attackCooldownTimer = useRef<number | null>(null);
   const eggClipCounters = useRef<Partial<Record<ZoneEasterEggEvent['kind'], number>>>({});
+  const eggAudioEndTimer = useRef<number | null>(null);
+  const playingEggKindRef = useRef<ZoneEasterEggEvent['kind'] | null>(null);
   const lastClickEggRef = useRef<{
     toId: string;
     kind: ZoneEasterEggEvent['kind'];
@@ -151,12 +153,40 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
     ts: number;
   } | null>(null);
 
+  const scheduleEggCloseAfterAudio = (kind: ZoneEasterEggEvent['kind']) => {
+    if (playingEggKindRef.current === kind) {
+      playingEggKindRef.current = null;
+    }
+    if (eggAudioEndTimer.current !== null) {
+      window.clearTimeout(eggAudioEndTimer.current);
+    }
+    eggAudioEndTimer.current = window.setTimeout(() => {
+      setActiveEasterEgg((cur) => (cur?.kind === kind ? null : cur));
+      eggAudioEndTimer.current = null;
+    }, 1400);
+  };
+
   const fireClickAttackEasterEgg = (toId: string) => {
     const kind = getZoneEasterEggKind(toId);
     if (!kind) return;
+    // Avoid restarting the exact same clip from 0s during rapid consecutive attacks on the same territory
+    if (playingEggKindRef.current === kind && activeEasterEgg?.kind === kind) {
+      lastClickEggRef.current = {
+        toId,
+        kind,
+        clipIndex: activeEasterEgg.clipIndex ?? 0,
+        ts: Date.now(),
+      };
+      return;
+    }
+    if (eggAudioEndTimer.current !== null) {
+      window.clearTimeout(eggAudioEndTimer.current);
+      eggAudioEndTimer.current = null;
+    }
     const nextClip = eggClipCounters.current[kind] ?? 0;
     eggClipCounters.current[kind] = nextClip + 1;
-    playZoneEasterEggAudio(kind, nextClip);
+    playingEggKindRef.current = kind;
+    playZoneEasterEggAudio(kind, nextClip, () => scheduleEggCloseAfterAudio(kind));
     lastClickEggRef.current = { toId, kind, clipIndex: nextClip, ts: Date.now() };
   };
 
@@ -511,13 +541,16 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
     };
   }, [game.lastCombat?.id]);
 
-  // Auto-hide zone Easter egg banner (long enough for full local MP3 clips; user can always tap X anytime)
+  // Safety ceiling for zone Easter egg banner (normal clips auto-close 1.4s after real audio ends)
   useEffect(() => {
-    if (!activeEasterEgg) return;
+    if (!activeEasterEgg) {
+      playingEggKindRef.current = null;
+      return;
+    }
     const durationMs =
       activeEasterEgg.kind === 'primo_molo' || activeEasterEgg.kind === 'pirri_cascata'
-        ? 7_500
-        : 26_000;
+        ? 6_500
+        : 16_000;
     const t = window.setTimeout(() => {
       setActiveEasterEgg((cur) => (cur?.id === activeEasterEgg.id ? null : cur));
     }, durationMs);
@@ -1758,7 +1791,8 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
           setOpenModal('none');
           const nextClip = eggClipCounters.current[kind] ?? 0;
           eggClipCounters.current[kind] = nextClip + 1;
-          playZoneEasterEggAudio(kind, nextClip);
+          playingEggKindRef.current = kind;
+          playZoneEasterEggAudio(kind, nextClip, () => scheduleEggCloseAfterAudio(kind));
           setActiveEasterEgg({
             id: `preview-${Date.now()}-${kind}`,
             kind,

@@ -609,7 +609,7 @@ describe('Risiko Grande Cagliari Engine', () => {
     expect(sanitizedAfter.endedAt).toBe(res.state.endedAt);
   });
 
-  it('maps all 10 Cagliari Easter egg zones and bundles local photo + MP3 strictly 1-to-1', async () => {
+  it('maps all 13 Cagliari Easter egg zones and bundles local photo + MP3 strictly 1-to-1', async () => {
     const { getZoneEasterEggKind, getZoneMedia } = await import('../data/zoneMedia');
     expect(getZoneEasterEggKind('san_michele')).toBe('kekkeddu');
     expect(getZoneEasterEggKind('genneruxi')).toBe('sgribaz');
@@ -619,6 +619,9 @@ describe('Risiko Grande Cagliari Engine', () => {
     expect(getZoneEasterEggKind('villanova')).toBe('pdb');
     expect(getZoneEasterEggKind('quartu_centro')).toBe('in_testa');
     expect(getZoneEasterEggKind('mulinu_becciu')).toBe('uno');
+    expect(getZoneEasterEggKind('sestu_centro')).toBe('fashtidio');
+    expect(getZoneEasterEggKind('capoterra_centro')).toBe('ceh_ceh_ceh');
+    expect(getZoneEasterEggKind('quartucciu_centro')).toBe('vele');
     expect(getZoneEasterEggKind('villasimius')).toBe('primo_molo');
     expect(getZoneEasterEggKind('pirri_centro')).toBe('pirri_cascata');
     expect(getZoneEasterEggKind('barracca_monreale')).toBe('pirri_cascata');
@@ -633,9 +636,25 @@ describe('Risiko Grande Cagliari Engine', () => {
       pdb: 'pdb',
       in_testa: 'in-testa',
       uno: 'uno',
+      fashtidio: 'fashtidio',
+      ceh_ceh_ceh: 'ceh-ceh-ceh',
+      vele: 'vele',
     };
     for (const [kind, prefix] of Object.entries(expectedPrefixes) as Array<
-      ['kekkeddu' | 'sgribaz' | 'sconvolts' | 'cool_caddish' | 'sonia' | 'pdb' | 'in_testa' | 'uno', string]
+      [
+        | 'kekkeddu'
+        | 'sgribaz'
+        | 'sconvolts'
+        | 'cool_caddish'
+        | 'sonia'
+        | 'pdb'
+        | 'in_testa'
+        | 'uno'
+        | 'fashtidio'
+        | 'ceh_ceh_ceh'
+        | 'vele',
+        string,
+      ]
     >) {
       const bundle = getZoneMedia(kind);
       expect(bundle.photos, `Expected 1 photo for ${kind}`).toHaveLength(1);

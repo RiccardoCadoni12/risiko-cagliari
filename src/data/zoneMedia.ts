@@ -7,6 +7,9 @@ export type ZoneEasterEggKind =
   | 'pdb'
   | 'in_testa'
   | 'uno'
+  | 'fashtidio'
+  | 'ceh_ceh_ceh'
+  | 'vele'
   | 'primo_molo'
   | 'pirri_cascata';
 
@@ -36,6 +39,9 @@ const PREFIX_BY_KIND: Record<ZoneEasterEggKind, string[]> = {
   pdb: ['pdb'],
   in_testa: ['in-testa', 'in_testa', 'intesta'],
   uno: ['uno'],
+  fashtidio: ['fashtidio'],
+  ceh_ceh_ceh: ['ceh-ceh-ceh', 'ceh_ceh_ceh', 'ceh'],
+  vele: ['vele'],
   primo_molo: ['primo-molo', 'primo_molo', 'primomolo'],
   pirri_cascata: ['pirri', 'pirri-cascata', 'cascata'],
 };
@@ -88,8 +94,11 @@ export function getAllZonePhotoUrls(): string[] {
  * 6. Villanova -> PDB
  * 7. Quartu Centro -> Ma te lo vuoi entrare in testa
  * 8. Mulinu Becciu -> UNO
- * 9. Villasimius -> Logo Primo Molo
- * 10. Pirri (Pirri Centro & Barracca Manna) -> Cascata
+ * 9. Sestu Centro -> Fashtidio
+ * 10. Capoterra Centro -> Ceh Ceh Ceh
+ * 11. Quartucciu Centro -> Alle Vele a fare male
+ * 12. Villasimius -> Logo Primo Molo
+ * 13. Pirri (Pirri Centro & Barracca Manna) -> Cascata
  */
 export function getZoneEasterEggKind(territoryId: string): ZoneEasterEggKind | null {
   switch (territoryId) {
@@ -109,6 +118,12 @@ export function getZoneEasterEggKind(territoryId: string): ZoneEasterEggKind | n
       return 'in_testa';
     case 'mulinu_becciu':
       return 'uno';
+    case 'sestu_centro':
+      return 'fashtidio';
+    case 'capoterra_centro':
+      return 'ceh_ceh_ceh';
+    case 'quartucciu_centro':
+      return 'vele';
     case 'villasimius':
       return 'primo_molo';
     case 'pirri_centro':

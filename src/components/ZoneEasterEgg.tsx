@@ -109,6 +109,31 @@ const CHARACTER_CONFIG: Record<
     monogram: '1',
     emoji: '🃏',
   },
+  fashtidio: {
+    badge: 'SESTU CENTRO · FASHTIDIO',
+    title: 'Fashtidio',
+    quote: '«FASHTIDIOO!»',
+    subtitle: 'Attacco su Sestu Centro',
+    monogram: 'FS',
+    emoji: '😤',
+  },
+  ceh_ceh_ceh: {
+    badge: 'CAPOTERRA · CEH CEH CEH',
+    title: 'Ceh Ceh Ceh',
+    quote: '«Ceh ceh ceh...»',
+    subtitle: 'Perso nei boschi di Capoterra',
+    monogram: 'CEH',
+    emoji: '🌲',
+  },
+  vele: {
+    badge: 'QUARTUCCIU · ALLE VELE',
+    title: 'Horus — Alle Vele',
+    quote: '🎵 Alle Vele a fare male!',
+    subtitle: 'Attacco su Quartucciu',
+    monogram: 'VL',
+    emoji: '⛵',
+    isMusic: true,
+  },
 };
 
 function playFallbackForKind(kind: ZoneEasterEggKind): void {
@@ -131,6 +156,9 @@ function playFallbackForKind(kind: ZoneEasterEggKind): void {
     case 'pdb':
     case 'in_testa':
     case 'uno':
+    case 'fashtidio':
+    case 'ceh_ceh_ceh':
+    case 'vele':
       playPrimoMoloChime();
       break;
     case 'primo_molo':
@@ -165,6 +193,7 @@ interface ZoneEasterEggBannerProps {
 
 export const ZoneEasterEggBanner: React.FC<ZoneEasterEggBannerProps> = ({ event, onClose }) => {
   const lastPlayedIdRef = useRef<string | null>(null);
+  const closeAfterAudioTimerRef = useRef<number | null>(null);
   const media = getZoneMedia(event.kind);
   const clipIdx = event.clipIndex ?? 0;
   const activePhoto =
@@ -172,9 +201,30 @@ export const ZoneEasterEggBanner: React.FC<ZoneEasterEggBannerProps> = ({ event,
   const activeAudio =
     media.audioClips.length > 0 ? media.audioClips[clipIdx % media.audioClips.length] : null;
 
-  const triggerAudio = () => {
-    playZoneEasterEggAudio(event.kind, clipIdx);
+  const scheduleCloseAfterAudio = () => {
+    if (closeAfterAudioTimerRef.current !== null) {
+      window.clearTimeout(closeAfterAudioTimerRef.current);
+    }
+    closeAfterAudioTimerRef.current = window.setTimeout(() => {
+      onClose();
+    }, 1400);
   };
+
+  const triggerAudio = () => {
+    if (closeAfterAudioTimerRef.current !== null) {
+      window.clearTimeout(closeAfterAudioTimerRef.current);
+      closeAfterAudioTimerRef.current = null;
+    }
+    playZoneEasterEggAudio(event.kind, clipIdx, scheduleCloseAfterAudio);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (closeAfterAudioTimerRef.current !== null) {
+        window.clearTimeout(closeAfterAudioTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (lastPlayedIdRef.current === event.id) return;
@@ -187,6 +237,10 @@ export const ZoneEasterEggBanner: React.FC<ZoneEasterEggBannerProps> = ({ event,
   }, [event.id]);
 
   const handleClose = () => {
+    if (closeAfterAudioTimerRef.current !== null) {
+      window.clearTimeout(closeAfterAudioTimerRef.current);
+      closeAfterAudioTimerRef.current = null;
+    }
     stopEasterEggAudio();
     onClose();
   };

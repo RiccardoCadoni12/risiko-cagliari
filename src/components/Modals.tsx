@@ -919,6 +919,27 @@ export const RoomInfoModal: React.FC<LogAndPlayersModalProps> = ({
             <button
               type="button"
               className="egg-preview-btn"
+              onClick={() => onPreviewEasterEgg('sestu_centro')}
+            >
+              😤 Sestu (Fashtidio)
+            </button>
+            <button
+              type="button"
+              className="egg-preview-btn"
+              onClick={() => onPreviewEasterEgg('capoterra_centro')}
+            >
+              🌲 Capoterra (Ceh Ceh Ceh)
+            </button>
+            <button
+              type="button"
+              className="egg-preview-btn"
+              onClick={() => onPreviewEasterEgg('quartucciu_centro')}
+            >
+              ⛵ Quartucciu (Alle Vele)
+            </button>
+            <button
+              type="button"
+              className="egg-preview-btn"
               onClick={() => onPreviewEasterEgg('villasimius')}
             >
               🍹 Villasimius (Primo Molo)

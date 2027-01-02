@@ -3559,6 +3559,24 @@ dialog.app-modal::backdrop {
   color: #ffffff;
 }
 
+.egg-fashtidio {
+  background: linear-gradient(145deg, #4c1d95 0%, #9d174d 62%, #500724 100%);
+  border: 2px solid #f472b6;
+  color: #fdf2f8;
+}
+
+.egg-ceh_ceh_ceh {
+  background: linear-gradient(145deg, #1a2e05 0%, #365314 58%, #14532d 100%);
+  border: 2px solid #a3e635;
+  color: #f7fee7;
+}
+
+.egg-vele {
+  background: linear-gradient(145deg, #0c2340 0%, #0369a1 58%, #1e3a8a 100%);
+  border: 2px solid #38bdf8;
+  color: #f0f9ff;
+}
+
 .egg-person-layout {
   display: flex;
   align-items: center;
@@ -3676,6 +3694,21 @@ dialog.app-modal::backdrop {
 .egg-pill-uno {
   background: #fde047;
   color: #1e3a8a;
+}
+
+.egg-pill-fashtidio {
+  background: #f472b6;
+  color: #500724;
+}
+
+.egg-pill-ceh_ceh_ceh {
+  background: #a3e635;
+  color: #1a2e05;
+}
+
+.egg-pill-vele {
+  background: #38bdf8;
+  color: #082f49;
 }
 
 .egg-badge-aqua {
