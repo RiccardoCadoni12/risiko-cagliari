@@ -415,7 +415,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
     const durationMs =
       activeEasterEgg.kind === 'primo_molo' || activeEasterEgg.kind === 'pirri_cascata'
         ? 7_500
-        : 22_000;
+        : 26_000;
     const t = window.setTimeout(() => {
       setActiveEasterEgg((cur) => (cur?.id === activeEasterEgg.id ? null : cur));
     }, durationMs);

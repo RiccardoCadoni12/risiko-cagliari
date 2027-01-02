@@ -4,6 +4,9 @@ export type ZoneEasterEggKind =
   | 'sconvolts'
   | 'cool_caddish'
   | 'sonia'
+  | 'pdb'
+  | 'in_testa'
+  | 'uno'
   | 'primo_molo'
   | 'pirri_cascata';
 
@@ -30,6 +33,9 @@ const PREFIX_BY_KIND: Record<ZoneEasterEggKind, string[]> = {
   sconvolts: ['sconvolts'],
   cool_caddish: ['cool-caddish', 'cool_caddish', 'coolcaddish', 'torre-delle-stelle'],
   sonia: ['sonia', 'sonia-2-euro', 'sonia2euro'],
+  pdb: ['pdb'],
+  in_testa: ['in-testa', 'in_testa', 'intesta'],
+  uno: ['uno'],
   primo_molo: ['primo-molo', 'primo_molo', 'primomolo'],
   pirri_cascata: ['pirri', 'pirri-cascata', 'cascata'],
 };
@@ -69,8 +75,11 @@ export function getZoneMedia(kind: ZoneEasterEggKind): ZoneMediaBundle {
  * 3. Sant'Elia -> Sconvolts (coro Cagliari)
  * 4. Torre delle Stelle -> Cool Caddish (ritornello Torre delle Stelle)
  * 5. San Benedetto -> Sonia 2 Euro ("Me li dai due euro?")
- * 6. Villasimius -> Logo Primo Molo
- * 7. Pirri (Pirri Centro & Barracca Manna) -> Cascata
+ * 6. Villanova -> PDB
+ * 7. Quartu Centro -> Ma te lo vuoi entrare in testa
+ * 8. Mulinu Becciu -> UNO
+ * 9. Villasimius -> Logo Primo Molo
+ * 10. Pirri (Pirri Centro & Barracca Manna) -> Cascata
  */
 export function getZoneEasterEggKind(territoryId: string): ZoneEasterEggKind | null {
   switch (territoryId) {
@@ -84,6 +93,12 @@ export function getZoneEasterEggKind(territoryId: string): ZoneEasterEggKind | n
       return 'cool_caddish';
     case 'san_benedetto':
       return 'sonia';
+    case 'villanova':
+      return 'pdb';
+    case 'quartu_centro':
+      return 'in_testa';
+    case 'mulinu_becciu':
+      return 'uno';
     case 'villasimius':
       return 'primo_molo';
     case 'pirri_centro':

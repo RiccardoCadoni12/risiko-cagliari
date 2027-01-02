@@ -85,6 +85,30 @@ const CHARACTER_CONFIG: Record<
     monogram: '2€',
     emoji: '🪙',
   },
+  pdb: {
+    badge: 'VILLANOVA · PDB',
+    title: 'PDB',
+    quote: '«PDB!»',
+    subtitle: 'Attacco su Villanova',
+    monogram: 'PDB',
+    emoji: '🔥',
+  },
+  in_testa: {
+    badge: 'QUARTU CENTRO · IN TESTA',
+    title: 'Ma te lo vuoi entrare in testa',
+    quote: '«Ma te lo vuoi entrare in testa?!»',
+    subtitle: 'Attacco su Quartu Centro',
+    monogram: 'QT',
+    emoji: '🤯',
+  },
+  uno: {
+    badge: 'MULINU BECCIU · UNO',
+    title: 'UNO',
+    quote: '«UNO!»',
+    subtitle: 'Attacco su Mulinu Becciu',
+    monogram: '1',
+    emoji: '🃏',
+  },
 };
 
 function playFallbackForKind(kind: ZoneEasterEggKind): void {
@@ -103,6 +127,11 @@ function playFallbackForKind(kind: ZoneEasterEggKind): void {
       break;
     case 'sonia':
       playSoniaFallback();
+      break;
+    case 'pdb':
+    case 'in_testa':
+    case 'uno':
+      playPrimoMoloChime();
       break;
     case 'primo_molo':
       playPrimoMoloChime();

@@ -3502,6 +3502,24 @@ dialog.app-modal::backdrop {
   color: #fffdf2;
 }
 
+.egg-pdb {
+  background: linear-gradient(145deg, #3b0a1a 0%, #7f1d1d 60%, #450a0a 100%);
+  border: 2px solid #fb923c;
+  color: #fff7ed;
+}
+
+.egg-in_testa {
+  background: linear-gradient(145deg, #143627 0%, #1d6b47 60%, #0f3827 100%);
+  border: 2px solid #86efac;
+  color: #f0fdf4;
+}
+
+.egg-uno {
+  background: linear-gradient(135deg, #b91c1c 0%, #d97706 52%, #1d4ed8 100%);
+  border: 2px solid #fde047;
+  color: #ffffff;
+}
+
 .egg-person-layout {
   display: flex;
   align-items: center;
@@ -3604,6 +3622,21 @@ dialog.app-modal::backdrop {
 .egg-pill-sonia {
   background: #facc15;
   color: #422605;
+}
+
+.egg-pill-pdb {
+  background: #fb923c;
+  color: #431407;
+}
+
+.egg-pill-in_testa {
+  background: #86efac;
+  color: #052e16;
+}
+
+.egg-pill-uno {
+  background: #fde047;
+  color: #1e3a8a;
 }
 
 .egg-badge-aqua {

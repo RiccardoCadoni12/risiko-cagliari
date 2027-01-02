@@ -609,13 +609,16 @@ describe('Risiko Grande Cagliari Engine', () => {
     expect(sanitizedAfter.endedAt).toBe(res.state.endedAt);
   });
 
-  it('maps San Michele, Genneruxi, Sant Elia, Torre delle Stelle, San Benedetto, Villasimius, and Pirri to their Easter eggs and bundles local media', async () => {
+  it('maps all 10 Cagliari Easter egg zones and bundles local photo + MP3 strictly 1-to-1', async () => {
     const { getZoneEasterEggKind, getZoneMedia } = await import('../data/zoneMedia');
     expect(getZoneEasterEggKind('san_michele')).toBe('kekkeddu');
     expect(getZoneEasterEggKind('genneruxi')).toBe('sgribaz');
     expect(getZoneEasterEggKind('sant_elia_poetto')).toBe('sconvolts');
     expect(getZoneEasterEggKind('torre_stelle')).toBe('cool_caddish');
     expect(getZoneEasterEggKind('san_benedetto')).toBe('sonia');
+    expect(getZoneEasterEggKind('villanova')).toBe('pdb');
+    expect(getZoneEasterEggKind('quartu_centro')).toBe('in_testa');
+    expect(getZoneEasterEggKind('mulinu_becciu')).toBe('uno');
     expect(getZoneEasterEggKind('villasimius')).toBe('primo_molo');
     expect(getZoneEasterEggKind('pirri_centro')).toBe('pirri_cascata');
     expect(getZoneEasterEggKind('barracca_monreale')).toBe('pirri_cascata');
@@ -627,9 +630,12 @@ describe('Risiko Grande Cagliari Engine', () => {
       sconvolts: 'sconvolts',
       cool_caddish: 'cool-caddish',
       sonia: 'sonia',
+      pdb: 'pdb',
+      in_testa: 'in-testa',
+      uno: 'uno',
     };
     for (const [kind, prefix] of Object.entries(expectedPrefixes) as Array<
-      ['kekkeddu' | 'sgribaz' | 'sconvolts' | 'cool_caddish' | 'sonia', string]
+      ['kekkeddu' | 'sgribaz' | 'sconvolts' | 'cool_caddish' | 'sonia' | 'pdb' | 'in_testa' | 'uno', string]
     >) {
       const bundle = getZoneMedia(kind);
       expect(bundle.photos, `Expected 1 photo for ${kind}`).toHaveLength(1);
