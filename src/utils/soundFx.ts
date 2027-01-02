@@ -546,7 +546,7 @@ function playDecodedClip(ctx: AudioContext, clip: DecodedClip, onEnded?: () => v
   const src = ctx.createBufferSource();
   src.buffer = clip.buffer;
   const gain = ctx.createGain();
-  gain.gain.value = 0.96;
+  gain.gain.value = 1.0;
   src.connect(gain);
   gain.connect(ctx.destination);
   activeBufferSource = src;
@@ -609,7 +609,7 @@ function playViaHtmlAudio(
   try {
     const audio = htmlAudioCache.get(clipUrl) ?? new Audio(clipUrl);
     audio.preload = 'auto';
-    audio.volume = 0.95;
+    audio.volume = 1.0;
     try {
       audio.currentTime = 0;
     } catch {
