@@ -644,4 +644,38 @@ describe('Risiko Grande Cagliari Engine', () => {
       expect(bundle.audioClips[0].toLowerCase()).toContain(prefix);
     }
   });
+
+  it('records lastTris on TRADE_CARDS with Cagliari labels and broadcasts it to all players', () => {
+    const state = createInitialGameState(SAMPLE_4_PLAYERS, 'missions', () => 0.41);
+    const active = state.players[state.currentPlayerIndex];
+    const other = state.players[(state.currentPlayerIndex + 1) % state.players.length];
+    state.territories.castello.ownerId = active.id;
+    state.territories.marina.ownerId = other.id;
+    state.territories.stampace.ownerId = other.id;
+
+    active.cards = [
+      { id: 't1', territoryId: 'castello', symbol: 'cannone', label: 'Castello' },
+      { id: 't2', territoryId: 'marina', symbol: 'cannone', label: 'Marina' },
+      { id: 't3', territoryId: 'stampace', symbol: 'cannone', label: 'Stampace' },
+    ];
+
+    const res = applyAction(state, active.id, {
+      type: 'TRADE_CARDS',
+      cardIds: ['t1', 't2', 't3'],
+    });
+
+    expect(res.error).toBeUndefined();
+    expect(res.state.lastTris).not.toBeNull();
+    expect(res.state.lastTris?.playerId).toBe(active.id);
+    expect(res.state.lastTris?.comboLabel).toBe('3 Ichnusa');
+    expect(res.state.lastTris?.cards).toHaveLength(3);
+    expect(res.state.lastTris?.baseBonus).toBe(4);
+    expect(res.state.lastTris?.territoryBonus).toBe(2);
+    expect(res.state.lastTris?.totalBonus).toBe(6);
+
+    const otherView = sanitizeStateForPlayer(res.state, other.id);
+    expect(otherView.lastTris?.id).toBe(res.state.lastTris?.id);
+    expect(otherView.lastTris?.comboLabel).toBe('3 Ichnusa');
+    expect(otherView.lastTris?.totalBonus).toBe(6);
+  });
 });

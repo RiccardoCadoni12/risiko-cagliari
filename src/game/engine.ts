@@ -232,17 +232,17 @@ export function evaluateCardTris(
     if (a === b && b === c) {
       if (a === 'cannone') {
         baseBonus = 4;
-        label = '3 Cannoni';
+        label = '3 Ichnusa';
       } else if (a === 'fante') {
         baseBonus = 6;
-        label = '3 Fanti';
+        label = '3 Carlo Felice';
       } else {
         baseBonus = 8;
         label = '3 Cavalieri';
       }
     } else if (a !== b && b !== c && a !== c) {
       baseBonus = 10;
-      label = '1 Fante, 1 Cavaliere, 1 Cannone';
+      label = '1 Carlo Felice, 1 Cavaliere, 1 Ichnusa';
     }
   }
 
@@ -370,6 +370,7 @@ export function createInitialGameState(
       pendingConquest: null,
       lastCombat: null,
       lastReinforce: null,
+      lastTris: null,
       winnerId: null,
       winReason: null,
       startedAt: Date.now(),
@@ -438,6 +439,7 @@ export function createInitialGameState(
     pendingConquest: null,
     lastCombat: null,
     lastReinforce: null,
+    lastTris: null,
     winnerId: null,
     winReason: null,
     startedAt,
@@ -807,6 +809,18 @@ export function applyAction(
       player.cards = player.cards.filter((c) => !uniqueIds.has(c.id));
       state.discard.push(...selected);
       state.reinforcementsLeft += evaluation.totalBonus;
+      state.lastTris = {
+        id: state.nextEventId++,
+        playerId: player.id,
+        playerName: player.name,
+        playerColor: player.color,
+        cards: selected,
+        baseBonus: evaluation.baseBonus,
+        territoryBonus: evaluation.territoryBonus,
+        totalBonus: evaluation.totalBonus,
+        comboLabel: evaluation.label,
+        timestamp: Date.now(),
+      };
       addLog(
         state,
         `🃏 ${player.name} gioca un tris (${evaluation.label}) e ottiene +${evaluation.totalBonus} armate!`,
@@ -1031,6 +1045,7 @@ export function sanitizeStateForPlayer(state: GameState, viewerPlayerId: string 
     pendingConquest: state.pendingConquest,
     lastCombat: state.lastCombat,
     lastReinforce: state.lastReinforce,
+    lastTris: state.lastTris,
     winnerId: state.winnerId,
     winReason: state.winReason,
     startedAt: state.startedAt,

@@ -1156,23 +1156,45 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
             />
             <g className="reinforce-float-badge">
               <rect
-                x="-34"
-                y="-44"
-                width="68"
-                height="26"
-                rx="13"
+                x="-38"
+                y="-46"
+                width="76"
+                height="28"
+                rx="14"
                 fill={reinforceColor.dark}
                 stroke="#FFE066"
                 strokeWidth="2.4"
               />
               <text
-                y="-30.5"
+                x="-11"
+                y="-31.5"
                 textAnchor="middle"
                 dominantBaseline="central"
                 className="reinforce-float-text"
               >
-                +{activeReinforceFx.amount} 🛡️
+                +{activeReinforceFx.amount}
               </text>
+              {/* Mini Cagliari Calcio Rossoblù crest shield */}
+              <g transform="translate(8, -42.5) scale(0.34)">
+                <path
+                  d="M32 3 L56 10 V31.5 C56 47 45.5 57 32 61.5 C18.5 57 8 47 8 31.5 V10 Z"
+                  fill="#E6B422"
+                />
+                <path
+                  d="M32 6.5 L11 12.5 V31.5 C11 45 20.2 53.5 32 57.6 Z"
+                  fill="#B91C2E"
+                />
+                <path
+                  d="M32 6.5 L53 12.5 V31.5 C53 45 43.8 53.5 32 57.6 Z"
+                  fill="#0B2354"
+                />
+                <path
+                  d="M32 19 L43.5 22 V32.5 C43.5 39.8 38.5 44.5 32 47 C25.5 44.5 20.5 39.8 20.5 32.5 V22 Z"
+                  fill="#FFFFFF"
+                />
+                <rect x="30.2" y="20" width="3.6" height="26" fill="#C81E2B" />
+                <rect x="21.5" y="30.5" width="21" height="3.6" fill="#C81E2B" />
+              </g>
             </g>
           </g>
         )}

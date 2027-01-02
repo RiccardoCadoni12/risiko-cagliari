@@ -291,6 +291,54 @@ export function playChatPing(): void {
   }
 }
 
+/** Celebratory card-shimmer + brassy arpeggio chime when any player plays a Card Tris */
+export function playTrisFanfare(): void {
+  const ctx = getContext();
+  if (!ctx) return;
+  try {
+    const now = ctx.currentTime + 0.015;
+    // Quick 3-card snap ticks followed by triumphant major-9th arpeggio
+    const cardSnaps = [0, 0.075, 0.15];
+    cardSnaps.forEach((offset, idx) => {
+      const t = now + offset;
+      const osc = ctx.createOscillator();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(520 + idx * 140, t);
+      osc.frequency.exponentialRampToValueAtTime(240, t + 0.05);
+
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.13, t + 0.006);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.065);
+
+      osc.connect(g);
+      g.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.07);
+    });
+
+    const fanfareNotes = [523.25, 659.25, 783.99, 987.77, 1046.5]; // C5 E5 G5 B5 C6
+    fanfareNotes.forEach((freq, idx) => {
+      const t = now + 0.18 + idx * 0.072;
+      const osc = ctx.createOscillator();
+      osc.type = idx === fanfareNotes.length - 1 ? 'sine' : 'triangle';
+      osc.frequency.setValueAtTime(freq, t);
+
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(idx === fanfareNotes.length - 1 ? 0.2 : 0.15, t + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + (idx === fanfareNotes.length - 1 ? 0.55 : 0.3));
+
+      osc.connect(g);
+      g.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.58);
+    });
+  } catch {
+    // ignore
+  }
+}
+
 // =====================================================================
 // CAGLIARI ZONE EASTER EGG AUDIO FX (Waterfall, Primo Molo, Checcheddu, Sgribaz)
 // =====================================================================

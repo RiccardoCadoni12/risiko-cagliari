@@ -129,6 +129,19 @@ export interface ReinforceEvent {
   timestamp: number;
 }
 
+export interface TrisEvent {
+  id: number;
+  playerId: string;
+  playerName: string;
+  playerColor: PlayerColorId;
+  cards: TerritoryCard[];
+  baseBonus: number;
+  territoryBonus: number;
+  totalBonus: number;
+  comboLabel: string;
+  timestamp: number;
+}
+
 export interface PendingConquest {
   fromId: string;
   toId: string;
@@ -162,6 +175,7 @@ export interface GameState {
   pendingConquest: PendingConquest | null;
   lastCombat: CombatEvent | null;
   lastReinforce: ReinforceEvent | null;
+  lastTris: TrisEvent | null;
   winnerId: string | null;
   winReason: string | null;
   startedAt: number;

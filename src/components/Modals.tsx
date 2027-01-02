@@ -8,7 +8,6 @@ import {
   Copy,
   Play,
   ScrollText,
-  Shield,
   Sparkles,
   Swords,
   UserCheck,
@@ -31,6 +30,7 @@ import {
   type PublicPlayer,
   type TerritoryCard,
 } from '../game/types';
+import { CagliariShieldIcon, CardSymbolIcon } from './CagliariIcons';
 
 interface NativeModalProps {
   open: boolean;
@@ -108,9 +108,9 @@ export const NativeModal: React.FC<NativeModalProps> = ({ open, onClose, title, 
 };
 
 export const SYMBOL_META: Record<CardSymbol, { label: string; emoji: string; accent: string }> = {
-  fante: { label: 'Fante', emoji: '🛡️', accent: '#1B5AA8' },
+  fante: { label: 'Carlo Felice', emoji: '🗿', accent: '#2D4A3E' },
   cavaliere: { label: 'Cavaliere', emoji: '🐎', accent: '#1E8254' },
-  cannone: { label: 'Cannone', emoji: '💣', accent: '#C82838' },
+  cannone: { label: 'Ichnusa', emoji: '🍺', accent: '#9E4F16' },
   jolly: { label: 'Jolly', emoji: '⭐', accent: '#D4830A' },
 };
 
@@ -133,7 +133,7 @@ const IllustratedCard: React.FC<{
         <span>{zone ? zone.shortName : 'Carta Speciale'}</span>
       </div>
       <div className="rcard-emblem" aria-hidden="true">
-        {meta.emoji}
+        <CardSymbolIcon symbol={card.symbol} size={42} />
       </div>
       <div className="rcard-symbol">{meta.label}</div>
       <div className="rcard-name">{card.label}</div>
@@ -298,11 +298,19 @@ export const CardsModal: React.FC<CardsModalProps> = ({
       id="cards-modal"
     >
       <div className="tris-legend-bar">
-        <span>💣×3 = +4</span>
-        <span>🛡️×3 = +6</span>
-        <span>🐎×3 = +8</span>
-        <span>3 diverse = +10</span>
-        <span>⭐+2 uguali = +12</span>
+        <span className="tris-legend-pill">
+          <CardSymbolIcon symbol="cannone" size={16} />×3 = +4
+        </span>
+        <span className="tris-legend-pill">
+          <CardSymbolIcon symbol="fante" size={16} />×3 = +6
+        </span>
+        <span className="tris-legend-pill">
+          <CardSymbolIcon symbol="cavaliere" size={16} />×3 = +8
+        </span>
+        <span className="tris-legend-pill">3 diverse = +10</span>
+        <span className="tris-legend-pill">
+          <CardSymbolIcon symbol="jolly" size={15} />+2 uguali = +12
+        </span>
       </div>
 
       {me && me.cards.length >= 5 && canTradeNow && (
@@ -980,7 +988,7 @@ export const RulesModal: React.FC<RulesModalProps> = ({ open, onClose }) => (
   <NativeModal open={open} onClose={onClose} title="Come si gioca a Risiko Cagliari" id="rules-modal">
     <ol className="rules-list">
       <li>
-        <Shield size={17} aria-hidden="true" />
+        <CagliariShieldIcon size={18} />
         <div>
           <strong>1. Rinforzi:</strong> All’inizio del turno ricevi nuove armate (minimo 3, oppure 1
           ogni 3 quartieri + bonus Zone intere + eventuali Tris di Carte). Tocca i tuoi quartieri

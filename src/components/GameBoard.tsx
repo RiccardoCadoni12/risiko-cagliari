@@ -13,7 +13,6 @@ import {
   MessageCircle,
   RefreshCw,
   RotateCcw,
-  Shield,
   Sparkles,
   Swords,
   Trophy,
@@ -31,21 +30,24 @@ import {
   hasMandatoryTris,
   isAiControlled,
 } from '../game/engine';
-import { COLOR_BY_ID, type ChatMessage, type ClientGameView } from '../game/types';
+import { COLOR_BY_ID, type ChatMessage, type ClientGameView, type TrisEvent } from '../game/types';
 import type { RoomManager, SessionSnapshot } from '../net/p2pRoom';
 import {
   isSoundMuted,
   playChatPing,
   playReinforcePop,
+  playTrisFanfare,
   preloadAudioClips,
   setSoundMuted,
   stopEasterEggAudio,
   unlockAudio,
 } from '../utils/soundFx';
 import { getAllZoneAudioUrls, getAllZonePhotoUrls } from '../data/zoneMedia';
+import { CagliariShieldIcon } from './CagliariIcons';
 import { CagliariMap } from './CagliariMap';
 import { ChatDrawer } from './ChatDrawer';
 import { CombatBanner } from './CombatBanner';
+import { TrisBanner } from './TrisBanner';
 import {
   ZoneEasterEggBanner,
   getZoneEasterEggKind,
@@ -85,6 +87,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
     text: string;
     color: string;
   } | null>(null);
+  const [activeTris, setActiveTris] = useState<TrisEvent | null>(null);
   const [soundMuted, setMutedState] = useState<boolean>(() => isSoundMuted());
   const [attackCooling, setAttackCooling] = useState(false);
 
@@ -130,6 +133,9 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
   );
   const seenCombatId = useRef<number | null>(
     snapshot.restoredFromReload ? (game.lastCombat?.id ?? null) : null,
+  );
+  const seenTrisId = useRef<number | null>(
+    snapshot.restoredFromReload ? (game.lastTris?.id ?? null) : null,
   );
   const attackCooldownTimer = useRef<number | null>(null);
   const eggClipCounters = useRef<Partial<Record<ZoneEasterEggEvent['kind'], number>>>({});
@@ -250,6 +256,8 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
       announcedVictoryGameId.current = null;
       seenReinforceId.current = null;
       seenCombatId.current = null;
+      seenTrisId.current = null;
+      setActiveTris(null);
       setActiveEasterEgg(null);
       stopEasterEggAudio();
       setSettledCombatId(null);
@@ -299,13 +307,33 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
       const tName = TERRITORY_BY_ID[ev.territoryId]?.shortName ?? ev.territoryId;
       const col = COLOR_BY_ID[ev.playerColor]?.fill ?? '#1c7c54';
       setReinforceToast({
-        text: `🛡️ ${actor?.name ?? 'Giocatore'} piazza +${ev.amount} su ${tName}`,
+        text: `${actor?.name ?? 'Giocatore'} piazza +${ev.amount} su ${tName}`,
         color: col,
       });
       const t = window.setTimeout(() => setReinforceToast(null), 2600);
       return () => window.clearTimeout(t);
     }
   }, [game.lastReinforce?.id, game.players, snapshot.myPlayerId]);
+
+  // Detect Card Tris plays (from ANY player or Bot) and broadcast celebratory animation + fanfare!
+  useEffect(() => {
+    const tris = game.lastTris;
+    if (!tris || tris.id === seenTrisId.current) return;
+    seenTrisId.current = tris.id;
+    setActiveTris(tris);
+    playTrisFanfare();
+    if ('vibrate' in navigator) {
+      try {
+        navigator.vibrate([45, 35, 90]);
+      } catch {
+        // ignore
+      }
+    }
+    const t = window.setTimeout(() => {
+      setActiveTris((cur) => (cur?.id === tris.id ? null : cur));
+    }, 5600);
+    return () => window.clearTimeout(t);
+  }, [game.lastTris?.id]);
 
   // Track unread chat messages and show a brief tappable preview when a friend writes while tendina is closed
   const latestChatMsg = chatMessages.length > 0 ? chatMessages[chatMessages.length - 1] : null;
@@ -1040,15 +1068,23 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
           )}
 
           {/* Other-player reinforcement banner */}
-          {reinforceToast && !showCombatToast && (
+          {reinforceToast && !showCombatToast && !activeTris && (
             <div
               className="map-toast reinforce-live-toast"
               style={{ borderLeft: `5px solid ${reinforceToast.color}` }}
               role="status"
               aria-live="polite"
             >
-              <span>{reinforceToast.text}</span>
+              <span className="reinforce-toast-inner">
+                <CagliariShieldIcon size={16} />
+                <span>{reinforceToast.text}</span>
+              </span>
             </div>
+          )}
+
+          {/* Celebratory Card Tris Animation Banner (visible to ALL players!) */}
+          {activeTris && !showCombatToast && (
+            <TrisBanner tris={activeTris} onClose={() => setActiveTris(null)} />
           )}
 
           {/* Error, hint, or newly drawn card toast */}
@@ -1265,7 +1301,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
                     className="reinforce-count-pill"
                     title={`Hai ${game.reinforcementsLeft} armate da piazzare`}
                   >
-                    <Shield size={14} aria-hidden="true" />+{game.reinforcementsLeft}
+                    <CagliariShieldIcon size={17} />+{game.reinforcementsLeft}
                   </span>
 
                   <div
