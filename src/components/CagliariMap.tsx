@@ -370,12 +370,61 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
             <stop offset="55%" stopColor="#FFE88A" stopOpacity="0.16" />
             <stop offset="100%" stopColor="#FFE88A" stopOpacity="0" />
           </linearGradient>
-          {/* Tactile parchment / limestone cartographic linen grain for deluxe tabletop relief */}
-          <pattern id="map-linen-grain" width="16" height="16" patternUnits="userSpaceOnUse">
-            <path d="M 0 16 L 16 0" stroke="#FFFDF5" strokeWidth="0.65" opacity="0.09" />
-            <path d="M -4 4 L 4 -4 M 12 20 L 20 12" stroke="#FFFDF5" strokeWidth="0.65" opacity="0.09" />
-            <circle cx="8" cy="8" r="0.6" fill="#0A1A2B" opacity="0.08" />
+          {/* Organic Mediterranean limestone & soil micro-texture for real-earth tactile relief */}
+          <pattern id="terrain-earth-grain" width="48" height="48" patternUnits="userSpaceOnUse">
+            <path
+              d="M 2 10 Q 12 6 22 11 T 44 9 M 0 28 Q 14 24 28 30 T 48 26 M 6 42 Q 18 39 30 43 T 46 41"
+              fill="none"
+              stroke="#FFF8E2"
+              strokeWidth="0.7"
+              opacity="0.11"
+            />
+            <path
+              d="M 0 18 Q 16 21 32 16 T 48 19 M 4 35 Q 20 38 36 33 T 48 36"
+              fill="none"
+              stroke="#07121E"
+              strokeWidth="0.75"
+              opacity="0.12"
+            />
+            <circle cx="7" cy="6" r="0.85" fill="#FFFDF2" opacity="0.14" />
+            <circle cx="29" cy="14" r="1.0" fill="#081421" opacity="0.14" />
+            <circle cx="41" cy="23" r="0.75" fill="#FFFDF2" opacity="0.13" />
+            <circle cx="15" cy="31" r="1.05" fill="#081421" opacity="0.13" />
+            <circle cx="35" cy="39" r="0.85" fill="#FFFDF2" opacity="0.13" />
+            <circle cx="21" cy="44" r="0.7" fill="#081421" opacity="0.12" />
+            <circle cx="44" cy="7" r="0.65" fill="#081421" opacity="0.11" />
+            <circle cx="11" cy="21" r="0.65" fill="#FFFDF2" opacity="0.11" />
           </pattern>
+          {/* NW-to-SE directional sunlight slope for 3D embossed terrain depth */}
+          <linearGradient id="terrain-sunlight" x1="8%" y1="4%" x2="92%" y2="96%">
+            <stop offset="0%" stopColor="#FFF7DC" stopOpacity="0.25" />
+            <stop offset="38%" stopColor="#FFFDF5" stopOpacity="0.04" />
+            <stop offset="72%" stopColor="#081726" stopOpacity="0.12" />
+            <stop offset="100%" stopColor="#040E1A" stopOpacity="0.32" />
+          </linearGradient>
+          {/* Topographic hillshade domes (sunlit NW slope + shadowed SE leeward slope) */}
+          <radialGradient id="hill-lit" cx="38%" cy="35%" r="62%">
+            <stop offset="0%" stopColor="#FFF7DC" stopOpacity="0.36" />
+            <stop offset="55%" stopColor="#FFF4D0" stopOpacity="0.12" />
+            <stop offset="100%" stopColor="#FFF4D0" stopOpacity="0" />
+          </radialGradient>
+          <radialGradient id="hill-shade" cx="55%" cy="55%" r="55%">
+            <stop offset="0%" stopColor="#05111E" stopOpacity="0.4" />
+            <stop offset="60%" stopColor="#071524" stopOpacity="0.15" />
+            <stop offset="100%" stopColor="#071524" stopOpacity="0" />
+          </radialGradient>
+          {/* Layered coastal limestone cliff strata */}
+          <linearGradient id="coastal-cliff-grad" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stopColor="#8F7A5B" />
+            <stop offset="52%" stopColor="#5D4E3A" />
+            <stop offset="100%" stopColor="#322A20" />
+          </linearGradient>
+          {/* Unified landmass clipPath so topographic ridges & contours stay strictly on land */}
+          <clipPath id="cagliari-landmass-clip">
+            {TERRITORIES.map((t) => (
+              <path key={`clip-${t.id}`} d={TERRITORY_PATH_BY_ID[t.id]} />
+            ))}
+          </clipPath>
           {/* Enamel tabletop token gloss highlight */}
           <linearGradient id="token-gloss" x1="0%" y1="0%" x2="0%" y2="100%">
             <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.48" />
@@ -386,7 +435,7 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
             <rect x="-46" y="-44" width="92" height="46" />
           </clipPath>
           <filter id="land-shadow" x="-8%" y="-8%" width="116%" height="116%">
-            <feDropShadow dx="0" dy="7" stdDeviation="9" floodColor="#05121F" floodOpacity="0.58" />
+            <feDropShadow dx="1" dy="5" stdDeviation="5.5" floodColor="#04101C" floodOpacity="0.52" />
           </filter>
           <marker
             id="attack-arrow"
@@ -490,30 +539,99 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
           </text>
         </g>
 
-        {/* LAYER 1B: SOFT ANIMATED MEDITERRANEAN SHALLOW-WATER COASTLINE HALO */}
-        <g pointerEvents="none" aria-hidden="true" className="coast-tide-shimmer">
+        {/* LAYER 1B: SOFT ANIMATED MEDITERRANEAN SHALLOW-WATER COASTLINE HALO (WRAPS CLIFF BASE) */}
+        <g pointerEvents="none" aria-hidden="true" transform="translate(0, 7)" className="coast-tide-shimmer">
           {TERRITORIES.map((t) => (
             <path
               key={`coast-${t.id}`}
               d={TERRITORY_PATH_BY_ID[t.id]}
               fill="none"
               stroke="#6BD4F2"
-              strokeWidth="12"
+              strokeWidth="15"
               strokeLinejoin="round"
               strokeLinecap="round"
             />
           ))}
         </g>
 
-        {/* LAYER 1C: STAGNO DI MOLENTARGIUS TURQUOISE LAGOON WATER FILL (FRAMED BY ORGANIC SHORES) */}
-        <path
-          d="M 808 416 L 844 494 L 844 568 L 772 558 L 774 490 Z"
-          fill="url(#molentargius-water-grad)"
-          pointerEvents="none"
-          aria-hidden="true"
-        />
+        {/* LAYER 1D: 3D EXTRUDED SARDINIAN COASTAL CLIFF PEDESTAL (RAISES LAND PHYSICALLY OUT OF THE SEA) */}
+        <g pointerEvents="none" aria-hidden="true">
+          {/* Deep submerged sea-floor cast shadow */}
+          <g transform="translate(2, 16)" opacity="0.54">
+            {TERRITORIES.map((t) => (
+              <path
+                key={`shelf-shadow-${t.id}`}
+                d={TERRITORY_PATH_BY_ID[t.id]}
+                fill="#04101C"
+                stroke="#04101C"
+                strokeWidth="8"
+                strokeLinejoin="round"
+              />
+            ))}
+          </g>
+          {/* Lower basalt / wet dark coastal rock stratum */}
+          <g transform="translate(0, 10.5)">
+            {TERRITORIES.map((t) => (
+              <path
+                key={`cliff-base-${t.id}`}
+                d={TERRITORY_PATH_BY_ID[t.id]}
+                fill="#3C3226"
+                stroke="#2C241B"
+                strokeWidth="4.2"
+                strokeLinejoin="round"
+              />
+            ))}
+          </g>
+          {/* Mid Sardinian limestone-earth cliff face */}
+          <g transform="translate(0, 6)">
+            {TERRITORIES.map((t) => (
+              <path
+                key={`cliff-mid-${t.id}`}
+                d={TERRITORY_PATH_BY_ID[t.id]}
+                fill="url(#coastal-cliff-grad)"
+                stroke="#5F503B"
+                strokeWidth="3.4"
+                strokeLinejoin="round"
+              />
+            ))}
+          </g>
+          {/* Sunlit sandy-ochre coastal rim ledge */}
+          <g transform="translate(0, 2.6)" opacity="0.9">
+            {TERRITORIES.map((t) => (
+              <path
+                key={`cliff-rim-${t.id}`}
+                d={TERRITORY_PATH_BY_ID[t.id]}
+                fill="#BFA782"
+                stroke="#D6C29E"
+                strokeWidth="2.4"
+                strokeLinejoin="round"
+              />
+            ))}
+          </g>
+        </g>
 
-        {/* LAYER 2: ORGANIC TERRITORY SHAPES */}
+        {/* LAYER 1C: STAGNO DI MOLENTARGIUS TURQUOISE LAGOON BASIN (CARVED INTO RAISED TERRAIN) */}
+        <g pointerEvents="none" aria-hidden="true">
+          <path
+            d="M 808 416 L 844 494 L 844 568 L 772 558 L 774 490 Z"
+            fill="url(#molentargius-water-grad)"
+            stroke="#CBB692"
+            strokeWidth="3.2"
+            strokeLinejoin="round"
+          />
+          {/* Subtle northern bank shadow showing depth below surrounding land */}
+          <path
+            d="M 776 490 L 808 420 L 841 493"
+            fill="none"
+            stroke="#0A3A4A"
+            strokeWidth="4.5"
+            strokeOpacity="0.42"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </g>
+
+        {/* LAYER 2: SCULPTED 3D RELIEF TERRITORY SHAPES */}
         <g filter="url(#land-shadow)">
           {TERRITORIES.map((t) => {
             const state = game.territories[t.id];
@@ -527,13 +645,13 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
             const isJustReinforced = activeReinforceFx?.territoryId === t.id;
             const organicPath = TERRITORY_PATH_BY_ID[t.id];
 
-            let dimOpacity = 0.93;
+            let dimOpacity = 0.94;
             if (hasFocusTargets) {
-              dimOpacity = isSelected || isTarget ? 1 : 0.36;
+              dimOpacity = isSelected || isTarget ? 1 : 0.42;
             } else if (isMyTurn && game.phase === 'REINFORCE') {
-              dimOpacity = isSelectable ? 1 : 0.5;
+              dimOpacity = isSelectable ? 1 : 0.56;
             } else if (isMyTurn && (game.phase === 'ATTACK' || game.phase === 'FORTIFY')) {
-              dimOpacity = isSelectable ? 0.98 : 0.65;
+              dimOpacity = isSelectable ? 0.98 : 0.68;
             }
 
             const fillColor = showZoneOverlay
@@ -554,7 +672,7 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
                       ? '#FFF7D6'
                       : showZoneOverlay
                         ? zone.stroke
-                        : '#F6F1E7';
+                        : '#EDE3CE';
 
             const strokeWidth = isJustReinforced
               ? 5.2
@@ -566,7 +684,7 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
                     ? 3.4
                     : isMyTurn && isSelectable && !hasFocusTargets
                       ? 2.8
-                      : 1.7;
+                      : 1.65;
 
             return (
               <g
@@ -592,6 +710,13 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
                   }
                 }}
               >
+                {/* Base limestone slab underneath so dimmed territories look like shaded stone */}
+                <path
+                  d={organicPath}
+                  fill="#2C2721"
+                  pointerEvents="none"
+                />
+                {/* Faction territory surface */}
                 <path
                   d={organicPath}
                   fill={fillColor}
@@ -612,26 +737,35 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
                   className="territory-poly"
                 />
 
-                {/* Subtle tabletop cartographic linen grain & bevel depth */}
+                {/* NW-to-SE 3D sunlight slope & embossed relief bevel */}
                 <path
                   d={organicPath}
-                  fill="url(#map-linen-grain)"
+                  fill="url(#terrain-sunlight)"
                   fillOpacity={dimOpacity}
                   pointerEvents="none"
                 />
 
+                {/* Organic Sardinian soil & limestone micro-texture */}
+                <path
+                  d={organicPath}
+                  fill="url(#terrain-earth-grain)"
+                  fillOpacity={dimOpacity}
+                  pointerEvents="none"
+                />
+
+                {/* Carved earth border groove / continent highlight */}
                 {!showZoneOverlay && (
                   <path
                     d={organicPath}
                     fill="none"
-                    stroke={controlledZoneOwners.has(t.zone) ? '#FFE066' : zone.tint}
-                    strokeWidth={controlledZoneOwners.has(t.zone) ? 3.2 : 2.2}
+                    stroke={controlledZoneOwners.has(t.zone) ? '#FFE066' : '#121B24'}
+                    strokeWidth={controlledZoneOwners.has(t.zone) ? 3.2 : 1.1}
                     strokeOpacity={
                       controlledZoneOwners.has(t.zone)
-                        ? 0.62
+                        ? 0.65
                         : hasFocusTargets && !isSelected && !isTarget
-                          ? 0.1
-                          : 0.28
+                          ? 0.14
+                          : 0.32
                     }
                     strokeLinejoin="round"
                     pointerEvents="none"
@@ -640,6 +774,148 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
               </g>
             );
           })}
+        </g>
+
+        {/* LAYER 2A-TOPO: REAL SARDINIAN HILLSHADING, ELEVATION CONTOURS & COASTAL RIDGES (CLIPPED TO LAND) */}
+        <g clipPath="url(#cagliari-landmass-clip)" pointerEvents="none" aria-hidden="true">
+          {/* Sculpted 3D elevation domes over Cagliari's real hills & surrounding mountains */}
+          {[
+            { x: 54, y: 602, rx: 108, ry: 122 }, // Monti di Capoterra / Poggio dei Pini
+            { x: 356, y: 432, rx: 118, ry: 86 }, // Colli di San Michele & Tuvixeddu
+            { x: 564, y: 534, rx: 118, ry: 88 }, // Colle di Castello & Monte Urpinu
+            { x: 734, y: 682, rx: 104, ry: 68 }, // Promontorio Sella del Diavolo / Capo S. Elia
+            { x: 554, y: 218, rx: 158, ry: 88 }, // Altopiano di Sestu, Pirri & Quartucciu
+            { x: 966, y: 316, rx: 154, ry: 108 }, // Colline di Quartu / Pitz'e Serra
+            { x: 1252, y: 492, rx: 146, ry: 132 }, // Monti dei Sette Fratelli / Geremeas / Villasimius
+          ].map((hill, i) => (
+            <g key={`hill-${i}`}>
+              <ellipse
+                cx={hill.x - 16}
+                cy={hill.y - 14}
+                rx={hill.rx}
+                ry={hill.ry}
+                fill="url(#hill-lit)"
+              />
+              <ellipse
+                cx={hill.x + 22}
+                cy={hill.y + 20}
+                rx={hill.rx * 0.92}
+                ry={hill.ry * 0.92}
+                fill="url(#hill-shade)"
+              />
+            </g>
+          ))}
+
+          {/* Delicate topographic elevation contour rings (curve di livello) */}
+          <g fill="none" strokeLinecap="round" strokeLinejoin="round">
+            {/* Monti di Capoterra contours */}
+            <path
+              d="M 14 532 Q 72 512 108 564 Q 124 636 86 692 Q 36 724 12 674 Z"
+              stroke="#FFF8E2"
+              strokeWidth="1.2"
+              opacity="0.24"
+            />
+            <path
+              d="M 30 562 Q 68 548 88 584 Q 98 630 74 664 Q 44 680 28 648 Z"
+              stroke="#FFF8E2"
+              strokeWidth="1.0"
+              opacity="0.2"
+            />
+            <path
+              d="M 16 534 Q 74 514 110 566 Q 126 638 88 694"
+              stroke="#07131E"
+              strokeWidth="1.4"
+              opacity="0.2"
+            />
+
+            {/* Colli di Cagliari (San Michele, Castello, Monte Urpinu) */}
+            <path
+              d="M 284 398 Q 362 362 436 404 Q 454 468 386 498 Q 308 504 276 456 Z"
+              stroke="#FFF8E2"
+              strokeWidth="1.15"
+              opacity="0.2"
+            />
+            <path
+              d="M 488 492 Q 558 456 634 494 Q 656 562 592 602 Q 512 610 476 558 Z"
+              stroke="#FFF8E2"
+              strokeWidth="1.2"
+              opacity="0.22"
+            />
+            <path
+              d="M 518 514 Q 564 492 604 518 Q 616 558 578 580 Q 528 584 508 552 Z"
+              stroke="#07131E"
+              strokeWidth="1.1"
+              opacity="0.18"
+            />
+
+            {/* Sella del Diavolo headland ridge contours */}
+            <path
+              d="M 656 672 Q 726 634 794 674 Q 778 726 714 736 Q 664 726 656 672 Z"
+              stroke="#FFF8E2"
+              strokeWidth="1.2"
+              opacity="0.25"
+            />
+            <path
+              d="M 684 684 Q 726 658 768 684 Q 756 714 716 720 Z"
+              stroke="#FFF8E2"
+              strokeWidth="1.0"
+              opacity="0.22"
+            />
+
+            {/* Sestu / Quartucciu / Quartu inland hills */}
+            <path
+              d="M 412 184 Q 546 132 692 188 Q 716 266 592 296 Q 442 294 398 242 Z"
+              stroke="#FFF8E2"
+              strokeWidth="1.15"
+              opacity="0.18"
+            />
+            <path
+              d="M 832 272 Q 952 214 1068 278 Q 1086 382 978 418 Q 858 416 822 346 Z"
+              stroke="#FFF8E2"
+              strokeWidth="1.15"
+              opacity="0.2"
+            />
+            <path
+              d="M 874 298 Q 954 256 1028 302 Q 1040 364 968 386 Q 892 384 868 340 Z"
+              stroke="#07131E"
+              strokeWidth="1.1"
+              opacity="0.17"
+            />
+
+            {/* Sette Fratelli / Geremeas / Solanas / Villasimius rugged coastal ridges */}
+            <path
+              d="M 1142 426 Q 1244 374 1344 432 Q 1372 544 1308 634 Q 1202 642 1146 544 Z"
+              stroke="#FFF8E2"
+              strokeWidth="1.25"
+              opacity="0.24"
+            />
+            <path
+              d="M 1182 456 Q 1248 418 1312 460 Q 1332 536 1286 594 Q 1214 600 1180 532 Z"
+              stroke="#FFF8E2"
+              strokeWidth="1.1"
+              opacity="0.2"
+            />
+            <path
+              d="M 1212 486 Q 1252 462 1288 490 Q 1296 536 1266 562 Q 1226 564 1210 526 Z"
+              stroke="#07131E"
+              strokeWidth="1.15"
+              opacity="0.2"
+            />
+          </g>
+
+          {/* Subtle sunlit NW coastal inner bevel along top edges of landmass */}
+          <g transform="translate(-1.5, -1.5)" opacity="0.24">
+            {TERRITORIES.map((t) => (
+              <path
+                key={`bevel-hi-${t.id}`}
+                d={TERRITORY_PATH_BY_ID[t.id]}
+                fill="none"
+                stroke="#FFFDF2"
+                strokeWidth="1.2"
+                strokeLinejoin="round"
+              />
+            ))}
+          </g>
         </g>
 
         {/* LAYER 2A-LANDMARKS: SUBTLE CAGLIARI ARCHITECTURAL WATERMARKS (NEVER OBSCURE NUMBERS) */}
