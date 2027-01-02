@@ -1318,6 +1318,14 @@ export const GameBoard: React.FC<GameBoardProps> = ({
             </div>
           )}
 
+          {/* CAGLIARI ZONE ATTACK EASTER EGGS (stacked cleanly inside bottom overlay dock) */}
+          {activeEasterEgg && (
+            <ZoneEasterEggBanner
+              event={activeEasterEgg}
+              onClose={() => setActiveEasterEgg(null)}
+            />
+          )}
+
           {/* Live Animated Combat Dice & Outcome Banner */}
           {showCombatToast && game.lastCombat && (
             <CombatBanner
@@ -1349,14 +1357,6 @@ export const GameBoard: React.FC<GameBoardProps> = ({
           selectableIds={selectableIds}
           onSelectTerritory={handleSelectTerritory}
         />
-
-        {/* CAGLIARI ZONE ATTACK EASTER EGGS (Primo Molo · Checcheddu · Sgribaz · Pirri Cascata) */}
-        {activeEasterEgg && (
-          <ZoneEasterEggBanner
-            event={activeEasterEgg}
-            onClose={() => setActiveEasterEgg(null)}
-          />
-        )}
       </main>
 
       {/* BOTTOM CONTEXTUAL ACTION DOCK */}
