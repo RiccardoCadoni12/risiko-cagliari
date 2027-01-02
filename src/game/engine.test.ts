@@ -609,11 +609,14 @@ describe('Risiko Grande Cagliari Engine', () => {
     expect(sanitizedAfter.endedAt).toBe(res.state.endedAt);
   });
 
-  it('maps Villasimius, Sant Elia, Genneruxi, and Pirri attacks to their Cagliari Easter eggs', async () => {
-    const { getZoneEasterEggKind } = await import('../components/ZoneEasterEgg');
-    expect(getZoneEasterEggKind('villasimius')).toBe('primo_molo');
-    expect(getZoneEasterEggKind('sant_elia_poetto')).toBe('checcheddu');
+  it('maps San Michele, Genneruxi, Sant Elia, Torre delle Stelle, Bonaria, Villasimius, and Pirri to their Easter eggs', async () => {
+    const { getZoneEasterEggKind } = await import('../data/zoneMedia');
+    expect(getZoneEasterEggKind('san_michele')).toBe('kekkeddu');
     expect(getZoneEasterEggKind('genneruxi')).toBe('sgribaz');
+    expect(getZoneEasterEggKind('sant_elia_poetto')).toBe('sconvolts');
+    expect(getZoneEasterEggKind('torre_stelle')).toBe('cool_caddish');
+    expect(getZoneEasterEggKind('bonaria_urpinu')).toBe('sonia');
+    expect(getZoneEasterEggKind('villasimius')).toBe('primo_molo');
     expect(getZoneEasterEggKind('pirri_centro')).toBe('pirri_cascata');
     expect(getZoneEasterEggKind('barracca_monreale')).toBe('pirri_cascata');
     expect(getZoneEasterEggKind('castello')).toBeNull();

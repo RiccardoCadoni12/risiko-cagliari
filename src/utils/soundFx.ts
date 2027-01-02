@@ -582,22 +582,48 @@ export function playSgribazBeatDrop(): void {
   }
 }
 
-/** Speak "Oh calloni!" in energetic Italian via Web Speech API (Sant'Elia — Checcheddu) */
-export function speakChecchedduCalloni(): void {
+/** Speak an Italian phrase energetically via Web Speech API */
+export function speakItalianPhrase(
+  text: string,
+  options: { pitch?: number; rate?: number; preferFemale?: boolean } = {},
+): void {
+  if (typeof window === 'undefined' || isSoundMuted()) return;
+  if ('speechSynthesis' in window) {
+    try {
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.lang = 'it-IT';
+      utter.rate = options.rate ?? 1.06;
+      utter.pitch = options.pitch ?? 0.92;
+      utter.volume = 1.0;
+      const voices = window.speechSynthesis.getVoices();
+      const itVoices = voices.filter((v) => v.lang.toLowerCase().startsWith('it'));
+      const picked = options.preferFemale
+        ? itVoices.find((v) => /alice|elsa|federica|paola|silvia|female/i.test(v.name)) || itVoices[0]
+        : itVoices.find((v) => /luca|diego|cosimo|giorgio|male/i.test(v.name)) || itVoices[0];
+      if (picked) utter.voice = picked;
+      window.speechSynthesis.speak(utter);
+    } catch {
+      // ignore speech synthesis restrictions
+    }
+  }
+}
+
+/** Kekkeddu fallback ("Lillilalla al burro!" on San Michele) */
+export function playKekkedduFallback(): void {
   if (typeof window === 'undefined' || isSoundMuted()) return;
   stopEasterEggAudio();
-  // Short attention horn sting before voice
   const ctx = getContext();
   if (ctx) {
     try {
       const now = ctx.currentTime + 0.01;
       const osc = ctx.createOscillator();
       osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(280, now);
-      osc.frequency.linearRampToValueAtTime(440, now + 0.14);
+      osc.frequency.setValueAtTime(260, now);
+      osc.frequency.linearRampToValueAtTime(420, now + 0.14);
       const g = ctx.createGain();
       g.gain.setValueAtTime(0.001, now);
-      g.gain.linearRampToValueAtTime(0.14, now + 0.02);
+      g.gain.linearRampToValueAtTime(0.13, now + 0.02);
       g.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
       osc.connect(g);
       g.connect(ctx.destination);
@@ -607,23 +633,150 @@ export function speakChecchedduCalloni(): void {
       // ignore
     }
   }
+  speakItalianPhrase('Lillilalla al burro!', { pitch: 0.84, rate: 1.08 });
+}
 
-  if ('speechSynthesis' in window) {
+/** Sconvolts Curva Nord stadium drum chant + crowd roar fallback (Sant'Elia) */
+export function playSconvoltsStadiumChant(): void {
+  const ctx = getContext();
+  if (!ctx) return;
+  stopEasterEggAudio();
+  try {
+    const now = ctx.currentTime + 0.02;
+    const master = ctx.createGain();
+    master.gain.setValueAtTime(0.7, now);
+    master.connect(ctx.destination);
+    activeEasterGain = master;
+
+    // Classic Curva drum rhythm: BOOM - BOOM - CLAP! (x2)
+    const beat = 0.26;
+    const drumHits = [0, 1, 2.5, 4, 5, 6.5];
+    const clapHits = [2, 6];
+    const nBuf = getNoiseBuffer(ctx);
+
+    drumHits.forEach((b) => {
+      const t = now + b * beat;
+      const osc = ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(118, t);
+      osc.frequency.exponentialRampToValueAtTime(46, t + 0.14);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.55, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+      osc.connect(g);
+      g.connect(master);
+      osc.start(t);
+      osc.stop(t + 0.24);
+    });
+
+    clapHits.forEach((b) => {
+      const t = now + b * beat;
+      const src = ctx.createBufferSource();
+      src.buffer = nBuf;
+      const f = ctx.createBiquadFilter();
+      f.type = 'bandpass';
+      f.frequency.setValueAtTime(1450, t);
+      f.Q.setValueAtTime(1.1, t);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.36, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
+      src.connect(f);
+      f.connect(g);
+      g.connect(master);
+      src.start(t, 0, 0.17);
+    });
+
+    // Stadium crowd roar swell
+    const roarSrc = ctx.createBufferSource();
+    roarSrc.buffer = getLongNoiseBuffer(ctx);
+    const roarFilter = ctx.createBiquadFilter();
+    roarFilter.type = 'bandpass';
+    roarFilter.frequency.setValueAtTime(620, now);
+    roarFilter.Q.setValueAtTime(0.9, now);
+    const roarGain = ctx.createGain();
+    roarGain.gain.setValueAtTime(0.001, now);
+    roarGain.gain.linearRampToValueAtTime(0.28, now + 0.45);
+    roarGain.gain.setValueAtTime(0.26, now + 1.8);
+    roarGain.gain.exponentialRampToValueAtTime(0.001, now + 2.5);
+    roarSrc.connect(roarFilter);
+    roarFilter.connect(roarGain);
+    roarGain.connect(master);
+    roarSrc.start(now, 0, 2.6);
+  } catch {
+    // ignore
+  }
+}
+
+/** Cool Caddish summer coastal synth riff fallback (Torre delle Stelle) */
+export function playCoolCaddishRiff(): void {
+  const ctx = getContext();
+  if (!ctx) return;
+  stopEasterEggAudio();
+  try {
+    const now = ctx.currentTime + 0.02;
+    const master = ctx.createGain();
+    master.gain.setValueAtTime(0.58, now);
+    master.connect(ctx.destination);
+    activeEasterGain = master;
+
+    // Bright Sardinian summer pop/reggae-sun chord groove
+    const notes = [
+      { t: 0.0, f: 523.25 }, // C5
+      { t: 0.18, f: 659.25 }, // E5
+      { t: 0.36, f: 783.99 }, // G5
+      { t: 0.56, f: 880.0 }, // A5
+      { t: 0.78, f: 783.99 }, // G5
+      { t: 1.0, f: 659.25 }, // E5
+      { t: 1.2, f: 587.33 }, // D5
+      { t: 1.42, f: 659.25 }, // E5
+    ];
+    notes.forEach(({ t, f }) => {
+      const start = now + t;
+      const osc = ctx.createOscillator();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(f, start);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.001, start);
+      g.gain.linearRampToValueAtTime(0.24, start + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.001, start + 0.24);
+      osc.connect(g);
+      g.connect(master);
+      osc.start(start);
+      osc.stop(start + 0.26);
+    });
+  } catch {
+    // ignore
+  }
+}
+
+/** Sonia 2 Euro fallback: metallic 2-euro coin clink + "Me li dai due euro?" (Bonaria) */
+export function playSoniaFallback(): void {
+  if (typeof window === 'undefined' || isSoundMuted()) return;
+  stopEasterEggAudio();
+  const ctx = getContext();
+  if (ctx) {
     try {
-      window.speechSynthesis.cancel();
-      const utter = new SpeechSynthesisUtterance('Oh calloni!');
-      utter.lang = 'it-IT';
-      utter.rate = 1.08;
-      utter.pitch = 0.85;
-      utter.volume = 1.0;
-      const voices = window.speechSynthesis.getVoices();
-      const itVoice =
-        voices.find((v) => v.lang.toLowerCase().startsWith('it') && /male|luca|diego|cosimo/i.test(v.name)) ||
-        voices.find((v) => v.lang.toLowerCase().startsWith('it'));
-      if (itVoice) utter.voice = itVoice;
-      window.speechSynthesis.speak(utter);
+      const now = ctx.currentTime + 0.01;
+      // Double metallic coin chime
+      [
+        { t: 0, f: 2637 },
+        { t: 0.09, f: 3520 },
+      ].forEach(({ t, f }) => {
+        const osc = ctx.createOscillator();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(f, now + t);
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.001, now + t);
+        g.gain.linearRampToValueAtTime(0.18, now + t + 0.005);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + t + 0.34);
+        osc.connect(g);
+        g.connect(ctx.destination);
+        osc.start(now + t);
+        osc.stop(now + t + 0.36);
+      });
     } catch {
-      // ignore speech synthesis restrictions
+      // ignore
     }
   }
+  speakItalianPhrase('Me li dai due euro?', { pitch: 1.08, rate: 1.02, preferFemale: true });
 }

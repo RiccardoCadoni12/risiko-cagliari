@@ -1,0 +1,91 @@
+export type ZoneEasterEggKind =
+  | 'kekkeddu'
+  | 'sgribaz'
+  | 'sconvolts'
+  | 'cool_caddish'
+  | 'sonia'
+  | 'primo_molo'
+  | 'pirri_cascata';
+
+export interface ZoneMediaBundle {
+  photos: string[];
+  audioClips: string[];
+}
+
+// Auto-discover any local images & audio clips placed in src/assets/easter-eggs/
+// Zero 404s when files are absent; instant bundling as soon as files are added!
+const IMAGE_GLOB = import.meta.glob<string>(
+  '../assets/easter-eggs/*.{jpg,jpeg,png,webp,gif,JPG,JPEG,PNG,WEBP}',
+  { eager: true, import: 'default' },
+);
+
+const AUDIO_GLOB = import.meta.glob<string>(
+  '../assets/easter-eggs/*.{mp3,m4a,ogg,wav,MP3,M4A,OGG,WAV}',
+  { eager: true, import: 'default' },
+);
+
+const PREFIX_BY_KIND: Record<ZoneEasterEggKind, string[]> = {
+  kekkeddu: ['kekkeddu', 'checcheddu'],
+  sgribaz: ['sgribaz'],
+  sconvolts: ['sconvolts'],
+  cool_caddish: ['cool-caddish', 'cool_caddish', 'coolcaddish', 'torre-delle-stelle'],
+  sonia: ['sonia', 'sonia-2-euro', 'sonia2euro'],
+  primo_molo: ['primo-molo', 'primo_molo', 'primomolo'],
+  pirri_cascata: ['pirri', 'pirri-cascata', 'cascata'],
+};
+
+function collectMatchingAssets(globMap: Record<string, string>, prefixes: string[]): string[] {
+  const matches: Array<{ name: string; url: string }> = [];
+  for (const [path, url] of Object.entries(globMap)) {
+    const filename = path.split('/').pop()?.toLowerCase() ?? '';
+    const stem = filename.replace(/\.[^.]+$/, '');
+    const matched = prefixes.some(
+      (p) => stem === p || stem.startsWith(`${p}-`) || stem.startsWith(`${p}_`) || /^\d+$/.test(stem.slice(p.length)),
+    );
+    if (matched) {
+      matches.push({ name: filename, url });
+    }
+  }
+  matches.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+  return matches.map((m) => m.url);
+}
+
+export function getZoneMedia(kind: ZoneEasterEggKind): ZoneMediaBundle {
+  const prefixes = PREFIX_BY_KIND[kind];
+  return {
+    photos: collectMatchingAssets(IMAGE_GLOB, prefixes),
+    audioClips: collectMatchingAssets(AUDIO_GLOB, prefixes),
+  };
+}
+
+/**
+ * Maps attacked territory IDs to their Cagliari local Easter egg:
+ * 1. San Michele -> Kekkeddu ("Lillilalla al burro!")
+ * 2. Genneruxi -> Sgribaz (ritornello)
+ * 3. Sant'Elia -> Sconvolts (coro Cagliari)
+ * 4. Torre delle Stelle -> Cool Caddish (ritornello Torre delle Stelle)
+ * 5. Bonaria -> Sonia 2 Euro ("Me li dai due euro?")
+ * 6. Villasimius -> Logo Primo Molo
+ * 7. Pirri (Pirri Centro & Barracca Manna) -> Cascata
+ */
+export function getZoneEasterEggKind(territoryId: string): ZoneEasterEggKind | null {
+  switch (territoryId) {
+    case 'san_michele':
+      return 'kekkeddu';
+    case 'genneruxi':
+      return 'sgribaz';
+    case 'sant_elia_poetto':
+      return 'sconvolts';
+    case 'torre_stelle':
+      return 'cool_caddish';
+    case 'bonaria_urpinu':
+      return 'sonia';
+    case 'villasimius':
+      return 'primo_molo';
+    case 'pirri_centro':
+    case 'barracca_monreale':
+      return 'pirri_cascata';
+    default:
+      return null;
+  }
+}

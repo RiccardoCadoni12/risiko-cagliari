@@ -129,7 +129,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
     snapshot.restoredFromReload ? (game.lastCombat?.id ?? null) : null,
   );
   const attackCooldownTimer = useRef<number | null>(null);
-  const sgribazTrackCounter = useRef<number>(0);
+  const eggClipCounters = useRef<Partial<Record<ZoneEasterEggEvent['kind'], number>>>({});
 
   // Synchronous (0-frame flicker) check: while a new combat's dice are still tumbling,
   // hold the map, player totals, conquest dock, and victory modal at pre-combat values!
@@ -350,12 +350,13 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
 
     const eggKind = getZoneEasterEggKind(ev.toId);
     if (eggKind) {
-      const nextTrack = eggKind === 'sgribaz' ? sgribazTrackCounter.current++ : 0;
+      const nextClip = eggClipCounters.current[eggKind] ?? 0;
+      eggClipCounters.current[eggKind] = nextClip + 1;
       setActiveEasterEgg({
         id: `${ev.id}-${eggKind}`,
         kind: eggKind,
         territoryId: ev.toId,
-        trackIndex: nextTrack,
+        clipIndex: nextClip,
       });
     }
 
@@ -371,11 +372,15 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
     };
   }, [game.lastCombat?.id]);
 
-  // Auto-hide zone Easter egg banner (longer for YouTube music/clip cards)
+  // Auto-hide zone Easter egg banner (long enough for local song chorus clips)
   useEffect(() => {
     if (!activeEasterEgg) return;
     const durationMs =
-      activeEasterEgg.kind === 'sgribaz' || activeEasterEgg.kind === 'checcheddu' ? 16_000 : 6_500;
+      activeEasterEgg.kind === 'sgribaz' ||
+      activeEasterEgg.kind === 'cool_caddish' ||
+      activeEasterEgg.kind === 'sconvolts'
+        ? 11_000
+        : 7_500;
     const t = window.setTimeout(() => {
       setActiveEasterEgg((cur) => (cur?.id === activeEasterEgg.id ? null : cur));
     }, durationMs);
@@ -1484,12 +1489,13 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
           const kind = getZoneEasterEggKind(territoryId);
           if (!kind) return;
           setOpenModal('none');
-          const nextTrack = kind === 'sgribaz' ? sgribazTrackCounter.current++ : 0;
+          const nextClip = eggClipCounters.current[kind] ?? 0;
+          eggClipCounters.current[kind] = nextClip + 1;
           setActiveEasterEgg({
             id: `preview-${Date.now()}-${kind}`,
             kind,
             territoryId,
-            trackIndex: nextTrack,
+            clipIndex: nextClip,
           });
         }}
         onLeave={() => {

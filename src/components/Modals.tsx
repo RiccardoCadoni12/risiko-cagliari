@@ -855,27 +855,48 @@ export const RoomInfoModal: React.FC<LogAndPlayersModalProps> = ({
             <button
               type="button"
               className="egg-preview-btn"
-              onClick={() => onPreviewEasterEgg('villasimius')}
+              onClick={() => onPreviewEasterEgg('san_michele')}
             >
-              🍹 Villasimius (Primo Molo)
-            </button>
-            <button
-              type="button"
-              className="egg-preview-btn"
-              onClick={() => onPreviewEasterEgg('sant_elia_poetto')}
-            >
-              📣 Sant&apos;Elia (Checcheddu)
+              🧈 San Michele (Kekkeddu)
             </button>
             <button
               type="button"
               className="egg-preview-btn"
               onClick={() => onPreviewEasterEgg('genneruxi')}
             >
-              🎵 Genneruxi (Sgribaz)
+              🎤 Genneruxi (Sgribaz)
             </button>
             <button
               type="button"
               className="egg-preview-btn"
+              onClick={() => onPreviewEasterEgg('sant_elia_poetto')}
+            >
+              🔴🔵 S. Elia (Sconvolts)
+            </button>
+            <button
+              type="button"
+              className="egg-preview-btn"
+              onClick={() => onPreviewEasterEgg('torre_stelle')}
+            >
+              🌅 Torre Stelle (Cool Caddish)
+            </button>
+            <button
+              type="button"
+              className="egg-preview-btn"
+              onClick={() => onPreviewEasterEgg('bonaria_urpinu')}
+            >
+              🪙 Bonaria (Sonia 2€)
+            </button>
+            <button
+              type="button"
+              className="egg-preview-btn"
+              onClick={() => onPreviewEasterEgg('villasimius')}
+            >
+              🍹 Villasimius (Primo Molo)
+            </button>
+            <button
+              type="button"
+              className="egg-preview-btn egg-preview-span"
               onClick={() => onPreviewEasterEgg('pirri_centro')}
             >
               🌊 Pirri (Cascata)

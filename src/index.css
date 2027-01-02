@@ -3471,41 +3471,138 @@ dialog.app-modal::backdrop {
   text-align: center;
 }
 
-/* 2) SANT'ELIA — CHECCHEDDU "OH CALLONI!" */
-.egg-checcheddu {
-  background: linear-gradient(145deg, #7c131d 0%, #b51f2d 65%, #8f1622 100%);
+/* 2..6) PORTRAIT + QUOTE / AUDIO CARDS (Kekkeddu, Sgribaz, Sconvolts, Cool Caddish, Sonia) */
+.egg-kekkeddu {
+  background: linear-gradient(145deg, #7c131d 0%, #b51f2d 62%, #8a1622 100%);
   border: 2px solid #ffd166;
   color: #ffffff;
 }
 
-.egg-header-row {
+.egg-sgribaz {
+  background: linear-gradient(145deg, #161026 0%, #2d1854 62%, #170e29 100%);
+  border: 2px solid #c084fc;
+  color: #f8f5ff;
+}
+
+.egg-sconvolts {
+  background: linear-gradient(135deg, #8b0d24 0%, #0d2a5c 62%, #07193a 100%);
+  border: 2px solid #ef4444;
+  color: #ffffff;
+}
+
+.egg-cool_caddish {
+  background: linear-gradient(145deg, #0d3b66 0%, #1d6f8a 58%, #c76424 100%);
+  border: 2px solid #ffcb6b;
+  color: #fffdf7;
+}
+
+.egg-sonia {
+  background: linear-gradient(145deg, #4b2e07 0%, #8a560b 62%, #5e3908 100%);
+  border: 2px solid #facc15;
+  color: #fffdf2;
+}
+
+.egg-person-layout {
   display: flex;
   align-items: center;
-  gap: 0.42rem;
-  padding-right: 1.7rem;
-  margin-bottom: 0.32rem;
+  gap: 0.68rem;
+  padding-right: 1.45rem;
+}
+
+.egg-portrait-frame {
+  flex: 0 0 68px;
+  width: 68px;
+  height: 68px;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 2px solid rgba(255, 255, 255, 0.55);
+  background: rgba(0, 0, 0, 0.28);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28);
+}
+
+.egg-portrait-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.egg-portrait-placeholder {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.08rem;
+  background: radial-gradient(circle at 30% 25%, rgba(255, 255, 255, 0.22), rgba(0, 0, 0, 0.32));
+}
+
+.egg-portrait-emoji {
+  font-size: 1.45rem;
+  line-height: 1;
+}
+
+.egg-portrait-mono {
+  font-size: 0.7rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  opacity: 0.9;
+}
+
+.egg-person-body {
+  flex: 1 1 0%;
+  min-inline-size: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.28rem;
+}
+
+.egg-person-top {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
 }
 
 .egg-badge-pill {
   display: inline-flex;
   align-items: center;
-  gap: 0.25rem;
-  padding: 0.12rem 0.5rem;
+  gap: 0.24rem;
+  padding: 0.1rem 0.46rem;
   border-radius: 999px;
-  font-size: 0.65rem;
+  font-size: 0.62rem;
   font-weight: 900;
   letter-spacing: 0.04em;
   text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
 }
 
-.egg-badge-red {
+.egg-pill-kekkeddu {
   background: #ffd166;
   color: #5c0d14;
 }
 
-.egg-badge-purple {
+.egg-pill-sgribaz {
   background: #a855f7;
   color: #ffffff;
+}
+
+.egg-pill-sconvolts {
+  background: #dc2626;
+  color: #ffffff;
+}
+
+.egg-pill-cool_caddish {
+  background: #ffcb6b;
+  color: #0b2c49;
+}
+
+.egg-pill-sonia {
+  background: #facc15;
+  color: #422605;
 }
 
 .egg-badge-aqua {
@@ -3513,99 +3610,61 @@ dialog.app-modal::backdrop {
   color: #063245;
 }
 
-.egg-speech-bubble {
-  background: #fffdf5;
-  color: #8f1622;
-  border-radius: 12px;
-  padding: 0.4rem 0.7rem;
+.egg-quote-box {
+  background: rgba(255, 255, 255, 0.94);
+  color: #162334;
+  border-radius: 10px;
+  padding: 0.32rem 0.56rem;
   font-family: var(--font-display);
-  font-size: 1.18rem;
-  letter-spacing: 0.03em;
-  text-align: center;
-  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.22);
-  margin-bottom: 0.42rem;
+  font-size: 0.95rem;
+  line-height: 1.18;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+
+.egg-quote-box.is-music {
+  background: rgba(0, 0, 0, 0.32);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  font-family: var(--font-sans);
+  font-size: 0.86rem;
+}
+
+.egg-person-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+
+.egg-person-sub {
+  font-size: 0.69rem;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.86);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .egg-mini-action {
   display: inline-flex;
   align-items: center;
   gap: 0.22rem;
-  padding: 0.18rem 0.48rem;
+  padding: 0.18rem 0.5rem;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.18);
   border: 1px solid rgba(255, 255, 255, 0.32);
   color: #ffffff;
   font-size: 0.68rem;
   font-weight: 800;
+  flex-shrink: 0;
 }
 
 .egg-mini-action:hover {
   background: rgba(255, 255, 255, 0.3);
-}
-
-.egg-yt-controls {
-  display: flex;
-  align-items: center;
-  gap: 0.36rem;
-  flex-wrap: wrap;
-}
-
-.egg-yt-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.26rem;
-  padding: 0.22rem 0.56rem;
-  border-radius: 999px;
-  background: rgba(0, 0, 0, 0.34);
-  border: 1px solid rgba(255, 255, 255, 0.28);
-  color: #ffffff;
-  font-size: 0.7rem;
-  font-weight: 800;
-}
-
-.egg-yt-link {
-  margin-left: auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.2rem;
-  font-size: 0.68rem;
-  font-weight: 700;
-  color: rgba(255, 255, 255, 0.88);
-  text-decoration: underline;
-}
-
-.egg-yt-frame-wrap {
-  margin-top: 0.42rem;
-  width: 100%;
-  height: 112px;
-  border-radius: 10px;
-  overflow: hidden;
-  background: #000000;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-}
-
-.egg-yt-frame-wrap iframe {
-  width: 100%;
-  height: 100%;
-  border: 0;
-  display: block;
-}
-
-/* 3) GENNERUXI — SGRIBAZ */
-.egg-sgribaz {
-  background: linear-gradient(145deg, #161026 0%, #2a174c 60%, #170e29 100%);
-  border: 2px solid #c084fc;
-  color: #f8f5ff;
-}
-
-.egg-track-line {
-  font-size: 0.86rem;
-  font-weight: 800;
-  color: #ffffff;
-  margin-bottom: 0.38rem;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .egg-eq {
@@ -3613,13 +3672,13 @@ dialog.app-modal::backdrop {
   align-items: flex-end;
   gap: 2.5px;
   height: 14px;
-  margin-left: auto;
+  flex-shrink: 0;
 }
 
 .egg-eq span {
   width: 3px;
   border-radius: 2px;
-  background: #d8b4fe;
+  background: #fde68a;
   animation: egg-eq-bounce 0.65s ease-in-out infinite alternate;
 }
 
@@ -3649,7 +3708,7 @@ dialog.app-modal::backdrop {
   }
 }
 
-/* 4) PIRRI — CASCATA */
+/* 7) PIRRI — CASCATA */
 .egg-pirri_cascata {
   background: linear-gradient(145deg, #073b52 0%, #0d6280 65%, #074159 100%);
   border: 2px solid #7ae4f2;
@@ -3665,8 +3724,10 @@ dialog.app-modal::backdrop {
 
 .egg-pirri-visual {
   flex-shrink: 0;
-  width: 54px;
-  height: 48px;
+  width: 58px;
+  height: 52px;
+  border-radius: 10px;
+  overflow: hidden;
 }
 
 .egg-waterfall-svg {
@@ -3735,17 +3796,21 @@ dialog.app-modal::backdrop {
   justify-content: center;
   gap: 0.25rem;
   min-block-size: 36px;
-  padding: 0.35rem 0.5rem;
+  padding: 0.35rem 0.45rem;
   border-radius: 10px;
   background: var(--limestone-warm);
   border: 1px solid var(--border-strong);
   color: var(--sea-deep);
-  font-size: 0.74rem;
+  font-size: 0.72rem;
   font-weight: 800;
 }
 
 .egg-preview-btn:hover {
   background: #ede4d1;
+}
+
+.egg-preview-span {
+  grid-column: 1 / -1;
 }
 
 
