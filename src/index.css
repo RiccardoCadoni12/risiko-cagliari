@@ -3152,7 +3152,7 @@ dialog.app-modal::backdrop {
   left: 50%;
   transform: translateX(-50%);
   width: min(96%, 430px);
-  max-block-size: min(60dvh, 390px);
+  max-block-size: min(68dvh, 430px);
   border-top: none;
   border-radius: 0 0 var(--radius-md) var(--radius-md);
   z-index: 42;
@@ -3160,7 +3160,7 @@ dialog.app-modal::backdrop {
 
 .chat-tendina-lobby {
   width: 100%;
-  max-block-size: 310px;
+  max-block-size: 340px;
   border-radius: var(--radius-md);
 }
 
@@ -3191,6 +3191,7 @@ dialog.app-modal::backdrop {
 }
 
 .chat-tendina-header {
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -3233,7 +3234,7 @@ dialog.app-modal::backdrop {
 
 .chat-messages-list {
   flex: 1 1 auto;
-  min-block-size: 96px;
+  min-block-size: min(96px, 24dvh);
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 0.55rem 0.6rem;
@@ -3253,6 +3254,7 @@ dialog.app-modal::backdrop {
 }
 
 .chat-msg-row {
+  flex: 0 0 auto;
   display: flex;
   width: 100%;
 }
@@ -3318,17 +3320,56 @@ dialog.app-modal::backdrop {
   word-break: break-word;
 }
 
+.chat-quick-bar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 0.22rem;
+  padding: 0.34rem 0.32rem 0.26rem;
+  background: var(--limestone);
+  border-top: 1px solid var(--border-soft);
+}
+
+.chat-quick-scroll-btn {
+  flex: 0 0 auto;
+  min-inline-size: 26px;
+  min-block-size: 30px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  background: var(--limestone-warm);
+  border: 1px solid var(--border-soft);
+  color: var(--sea-deep);
+  transition: opacity 0.14s ease, background-color 0.14s ease;
+}
+
+.chat-quick-scroll-btn:hover:not(:disabled) {
+  background: var(--limestone-card);
+  border-color: var(--border-strong);
+}
+
+.chat-quick-scroll-btn:disabled {
+  opacity: 0.28;
+  cursor: default;
+}
+
 .chat-quick-row {
+  flex: 1 1 0%;
+  min-inline-size: 0;
   display: flex;
   align-items: center;
   gap: 0.3rem;
   overflow-x: auto;
   overscroll-behavior-x: contain;
   touch-action: pan-x;
-  padding: 0.35rem 0.55rem 0.22rem;
-  background: var(--limestone);
-  border-top: 1px solid var(--border-soft);
+  padding: 0.04rem 0.08rem;
   scrollbar-width: none;
+  cursor: grab;
+  user-select: none;
+}
+
+.chat-quick-row:active {
+  cursor: grabbing;
 }
 
 .chat-quick-row::-webkit-scrollbar {
@@ -3338,7 +3379,7 @@ dialog.app-modal::backdrop {
 .chat-quick-chip {
   flex: 0 0 auto;
   min-block-size: 30px;
-  padding: 0.16rem 0.54rem;
+  padding: 0.16rem 0.56rem;
   border-radius: 999px;
   background: var(--limestone-card);
   border: 1px solid var(--border-strong);
@@ -3354,6 +3395,7 @@ dialog.app-modal::backdrop {
 }
 
 .chat-input-form {
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   gap: 0.38rem;
@@ -3396,6 +3438,7 @@ dialog.app-modal::backdrop {
 }
 
 .chat-pull-handle {
+  flex: 0 0 auto;
   width: 100%;
   min-block-size: 26px;
   display: inline-flex;
@@ -5623,6 +5666,24 @@ dialog.app-modal::backdrop {
 
 :root[data-theme='night'] .chat-input::placeholder {
   color: #7c99b8;
+}
+
+:root[data-theme='night'] .chat-quick-bar,
+:root[data-theme='night'] .chat-input-form {
+  background: #0d2138;
+  border-top-color: rgba(244, 207, 91, 0.16);
+}
+
+:root[data-theme='night'] .chat-quick-scroll-btn {
+  background: #142f4d;
+  border-color: rgba(244, 207, 91, 0.26);
+  color: #ffe8a3;
+}
+
+:root[data-theme='night'] .chat-quick-scroll-btn:hover:not(:disabled),
+:root[data-theme='night'] .chat-quick-chip:hover {
+  background: #1d426b;
+  border-color: rgba(244, 207, 91, 0.48);
 }
 
 :root[data-theme='night'] .lobby-chat-btn.active {

@@ -1,5 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { ChevronUp, MessageCircle, Send, X } from 'lucide-react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { ChevronLeft, ChevronRight, ChevronUp, MessageCircle, Send, X } from 'lucide-react';
 import { COLOR_BY_ID, type ChatMessage } from '../game/types';
 
 interface ChatDrawerProps {
@@ -39,6 +39,22 @@ export const ChatDrawer: React.FC<ChatDrawerProps> = ({
 }) => {
   const [draft, setDraft] = useState('');
   const listRef = useRef<HTMLDivElement | null>(null);
+  const quickRowRef = useRef<HTMLDivElement | null>(null);
+  const [canScrollLeft, setCanScrollLeft] = useState(false);
+  const [canScrollRight, setCanScrollRight] = useState(false);
+  const dragStateRef = useRef<{
+    active: boolean;
+    moved: boolean;
+    startX: number;
+    startScrollLeft: number;
+  }>({ active: false, moved: false, startX: 0, startScrollLeft: 0 });
+
+  const updateQuickScrollState = useCallback(() => {
+    const el = quickRowRef.current;
+    if (!el) return;
+    setCanScrollLeft(el.scrollLeft > 4);
+    setCanScrollRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
+  }, []);
 
   // Auto-scroll to latest message when opened or when new messages arrive
   useEffect(() => {
@@ -48,6 +64,36 @@ export const ChatDrawer: React.FC<ChatDrawerProps> = ({
       el.scrollTop = el.scrollHeight;
     }
   }, [open, messages.length]);
+
+  // Enable horizontal mouse-wheel scrolling on the quick-reply bar & keep scroll indicators synced
+  useEffect(() => {
+    if (!open) return;
+    const el = quickRowRef.current;
+    if (!el) return;
+
+    updateQuickScrollState();
+
+    const onWheel = (e: WheelEvent) => {
+      if (el.scrollWidth <= el.clientWidth) return;
+      const delta = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
+      if (delta !== 0) {
+        e.preventDefault();
+        e.stopPropagation();
+        el.scrollLeft += delta;
+        updateQuickScrollState();
+      }
+    };
+
+    const onResize = () => updateQuickScrollState();
+    el.addEventListener('wheel', onWheel, { passive: false });
+    el.addEventListener('scroll', updateQuickScrollState, { passive: true });
+    window.addEventListener('resize', onResize);
+    return () => {
+      el.removeEventListener('wheel', onWheel);
+      el.removeEventListener('scroll', updateQuickScrollState);
+      window.removeEventListener('resize', onResize);
+    };
+  }, [open, updateQuickScrollState]);
 
   // Close with Escape key
   useEffect(() => {
@@ -69,11 +115,49 @@ export const ChatDrawer: React.FC<ChatDrawerProps> = ({
     setDraft('');
   };
 
+  const scrollQuickBy = (delta: number) => {
+    const el = quickRowRef.current;
+    if (!el) return;
+    el.scrollBy({ left: delta, behavior: 'smooth' });
+  };
+
+  const handleQuickMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    const el = quickRowRef.current;
+    if (!el) return;
+    dragStateRef.current = {
+      active: true,
+      moved: false,
+      startX: e.clientX,
+      startScrollLeft: el.scrollLeft,
+    };
+  };
+
+  const handleQuickMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    const drag = dragStateRef.current;
+    const el = quickRowRef.current;
+    if (!drag.active || !el) return;
+    const dx = e.clientX - drag.startX;
+    if (Math.abs(dx) > 5) {
+      drag.moved = true;
+    }
+    if (drag.moved) {
+      e.preventDefault();
+      el.scrollLeft = drag.startScrollLeft - dx;
+      updateQuickScrollState();
+    }
+  };
+
+  const handleQuickMouseEnd = () => {
+    dragStateRef.current.active = false;
+  };
+
   return (
     <section
       className={`chat-tendina chat-tendina-${variant}`}
       role="region"
       aria-label="Chat di partita"
+      onWheel={(e) => e.stopPropagation()}
     >
       <div className="chat-tendina-header">
         <span className="chat-tendina-title">
@@ -127,18 +211,53 @@ export const ChatDrawer: React.FC<ChatDrawerProps> = ({
         )}
       </div>
 
-      {/* One-tap quick replies for fast mobile play */}
-      <div className="chat-quick-row" aria-label="Risposte rapide">
-        {QUICK_REPLIES.map((qr) => (
-          <button
-            key={qr}
-            type="button"
-            className="chat-quick-chip"
-            onClick={() => onSend(qr)}
-          >
-            {qr}
-          </button>
-        ))}
+      {/* Quick replies: swipeable on touch, mouse-wheel/drag + clickable arrows on PC, never squished */}
+      <div className="chat-quick-bar" aria-label="Risposte rapide">
+        <button
+          type="button"
+          className="chat-quick-scroll-btn"
+          onClick={() => scrollQuickBy(-150)}
+          disabled={!canScrollLeft}
+          aria-label="Scorri risposte rapide a sinistra"
+          title="Scorri a sinistra"
+        >
+          <ChevronLeft size={15} aria-hidden="true" />
+        </button>
+        <div
+          ref={quickRowRef}
+          className="chat-quick-row"
+          onMouseDown={handleQuickMouseDown}
+          onMouseMove={handleQuickMouseMove}
+          onMouseUp={handleQuickMouseEnd}
+          onMouseLeave={handleQuickMouseEnd}
+        >
+          {QUICK_REPLIES.map((qr) => (
+            <button
+              key={qr}
+              type="button"
+              className="chat-quick-chip"
+              onClick={() => {
+                if (dragStateRef.current.moved) {
+                  dragStateRef.current.moved = false;
+                  return;
+                }
+                onSend(qr);
+              }}
+            >
+              {qr}
+            </button>
+          ))}
+        </div>
+        <button
+          type="button"
+          className="chat-quick-scroll-btn"
+          onClick={() => scrollQuickBy(150)}
+          disabled={!canScrollRight}
+          aria-label="Scorri risposte rapide a destra"
+          title="Scorri a destra"
+        >
+          <ChevronRight size={15} aria-hidden="true" />
+        </button>
       </div>
 
       <form className="chat-input-form" onSubmit={handleSubmit}>
