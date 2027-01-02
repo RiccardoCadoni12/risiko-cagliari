@@ -21,9 +21,22 @@ export function setSoundMuted(muted: boolean): void {
   }
 }
 
+function ensureAudioSessionPlayback(): void {
+  if (typeof navigator === 'undefined') return;
+  try {
+    const nav = navigator as unknown as { audioSession?: { type: string } };
+    if (nav.audioSession && nav.audioSession.type !== 'playback') {
+      nav.audioSession.type = 'playback';
+    }
+  } catch {
+    // ignore unsupported browsers
+  }
+}
+
 function getContext(): AudioContext | null {
   if (typeof window === 'undefined') return null;
   if (isSoundMuted()) return null;
+  ensureAudioSessionPlayback();
   const Ctor =
     window.AudioContext ||
     (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
@@ -41,9 +54,35 @@ function getContext(): AudioContext | null {
   return audioCtx;
 }
 
-/** Unlock AudioContext cleanly on the very first user tap (required on iOS Safari) */
+/** Run audio synthesis only once AudioContext is actively running (sync if already running, awaited if resuming) */
+function withRunningContext(fn: (ctx: AudioContext) => void): void {
+  const ctx = getContext();
+  if (!ctx) return;
+  if (ctx.state === 'running') {
+    try {
+      fn(ctx);
+    } catch {
+      // ignore
+    }
+    return;
+  }
+  void ctx
+    .resume()
+    .then(() => {
+      if (isSoundMuted() || ctx.state !== 'running') return;
+      try {
+        fn(ctx);
+      } catch {
+        // ignore
+      }
+    })
+    .catch(() => {});
+}
+
+/** Unlock AudioContext cleanly on the very first user tap (required on iOS Safari & Android Chrome) */
 export function unlockAudio(): void {
   if (typeof window === 'undefined') return;
+  ensureAudioSessionPlayback();
   const Ctor =
     window.AudioContext ||
     (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
@@ -57,6 +96,16 @@ export function unlockAudio(): void {
   }
   if (audioCtx.state === 'suspended') {
     void audioCtx.resume().catch(() => {});
+  }
+  // Play 1-sample silent buffer to permanently unlock iOS Safari Web Audio hardware path
+  try {
+    const silent = audioCtx.createBuffer(1, 1, 22050);
+    const src = audioCtx.createBufferSource();
+    src.buffer = silent;
+    src.connect(audioCtx.destination);
+    src.start(0);
+  } catch {
+    // ignore
   }
 }
 
@@ -246,6 +295,8 @@ export function playChatPing(): void {
 
 let activeEasterGain: GainNode | null = null;
 let activeCustomAudio: HTMLAudioElement | null = null;
+let activeUtterance: SpeechSynthesisUtterance | null = null;
+let pendingSpeechTimer: number | null = null;
 let longNoiseBuffer: AudioBuffer | null = null;
 
 function getLongNoiseBuffer(ctx: AudioContext): AudioBuffer {
@@ -272,7 +323,7 @@ function getLongNoiseBuffer(ctx: AudioContext): AudioBuffer {
     b3 = 0.86650 * b3 + white * 0.3104856;
     b4 = 0.55000 * b4 + white * 0.5329522;
     b5 = -0.7616 * b5 - white * 0.0168980;
-    data[i] = Math.max(-1, Math.min(1, (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.11));
+    data[i] = Math.max(-1, Math.min(1, (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.24));
     b6 = white * 0.115926;
   }
   longNoiseBuffer = buffer;
@@ -281,6 +332,10 @@ function getLongNoiseBuffer(ctx: AudioContext): AudioBuffer {
 
 /** Stop any currently playing zone Easter egg audio or speech synthesis */
 export function stopEasterEggAudio(): void {
+  if (pendingSpeechTimer !== null) {
+    window.clearTimeout(pendingSpeechTimer);
+    pendingSpeechTimer = null;
+  }
   if (activeCustomAudio) {
     try {
       activeCustomAudio.pause();
@@ -293,7 +348,7 @@ export function stopEasterEggAudio(): void {
   if (activeEasterGain && audioCtx) {
     try {
       activeEasterGain.gain.cancelScheduledValues(audioCtx.currentTime);
-      activeEasterGain.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.04);
+      activeEasterGain.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.03);
     } catch {
       // ignore
     }
@@ -301,20 +356,24 @@ export function stopEasterEggAudio(): void {
   }
   if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
     try {
-      window.speechSynthesis.cancel();
+      if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+        window.speechSynthesis.cancel();
+      }
     } catch {
       // ignore
     }
   }
+  activeUtterance = null;
 }
 
-/** Try playing an optional local MP3 clip (e.g. ./media/checcheddu.mp3); if missing, invoke fallback */
+/** Try playing an optional local MP3 clip; if missing or blocked, invoke fallback */
 export function playOptionalClipOrFallback(clipUrl: string, onFallback: () => void): void {
   if (typeof window === 'undefined' || isSoundMuted()) return;
+  ensureAudioSessionPlayback();
   stopEasterEggAudio();
   try {
     const audio = new Audio(clipUrl);
-    audio.volume = 0.9;
+    audio.volume = 0.95;
     activeCustomAudio = audio;
     let fellBack = false;
     const triggerFallback = () => {
@@ -335,52 +394,50 @@ export function playOptionalClipOrFallback(clipUrl: string, onFallback: () => vo
 
 /** Realistic layered waterfall roar for Pirri attacks (3.8s rushing cascade + mist spray) */
 export function playWaterfallRoar(): void {
-  const ctx = getContext();
-  if (!ctx) return;
   stopEasterEggAudio();
-  try {
+  withRunningContext((ctx) => {
     const now = ctx.currentTime + 0.02;
     const dur = 3.8;
     const master = ctx.createGain();
     master.gain.setValueAtTime(0.001, now);
-    master.gain.linearRampToValueAtTime(0.72, now + 0.28);
-    master.gain.setValueAtTime(0.68, now + dur - 0.85);
+    master.gain.linearRampToValueAtTime(0.82, now + 0.24);
+    master.gain.setValueAtTime(0.76, now + dur - 0.85);
     master.gain.exponentialRampToValueAtTime(0.001, now + dur);
     master.connect(ctx.destination);
     activeEasterGain = master;
 
     const buf = getLongNoiseBuffer(ctx);
 
-    // Layer 1: Deep rumbling cascade base (lowpass 320Hz)
+    // Layer 1: Deep rumbling cascade base (lowpass 340Hz)
     const bassSrc = ctx.createBufferSource();
     bassSrc.buffer = buf;
     const bassFilter = ctx.createBiquadFilter();
     bassFilter.type = 'lowpass';
-    bassFilter.frequency.setValueAtTime(280, now);
-    bassFilter.frequency.linearRampToValueAtTime(380, now + 1.2);
-    bassFilter.frequency.linearRampToValueAtTime(240, now + dur);
+    bassFilter.frequency.setValueAtTime(300, now);
+    bassFilter.frequency.linearRampToValueAtTime(420, now + 1.2);
+    bassFilter.frequency.linearRampToValueAtTime(260, now + dur);
     const bassGain = ctx.createGain();
-    bassGain.gain.value = 0.78;
+    bassGain.gain.value = 0.82;
     bassSrc.connect(bassFilter);
     bassFilter.connect(bassGain);
     bassGain.connect(master);
     bassSrc.start(now, 0, dur + 0.1);
 
-    // Layer 2: Mid rushing torrent (bandpass 950Hz with gentle LFO surge)
+    // Layer 2: Mid rushing torrent (bandpass 980Hz with gentle LFO surge)
     const midSrc = ctx.createBufferSource();
     midSrc.buffer = buf;
     const midFilter = ctx.createBiquadFilter();
     midFilter.type = 'bandpass';
     midFilter.frequency.setValueAtTime(980, now);
-    midFilter.Q.setValueAtTime(0.85, now);
+    midFilter.Q.setValueAtTime(0.8, now);
     const lfo = ctx.createOscillator();
     lfo.frequency.setValueAtTime(1.8, now);
     const lfoGain = ctx.createGain();
-    lfoGain.gain.setValueAtTime(240, now);
+    lfoGain.gain.setValueAtTime(260, now);
     lfo.connect(lfoGain);
     lfoGain.connect(midFilter.frequency);
     const midGain = ctx.createGain();
-    midGain.gain.value = 0.55;
+    midGain.gain.value = 0.65;
     midSrc.connect(midFilter);
     midFilter.connect(midGain);
     midGain.connect(master);
@@ -388,32 +445,28 @@ export function playWaterfallRoar(): void {
     midSrc.start(now, 0.2, dur + 0.1);
     lfo.stop(now + dur + 0.1);
 
-    // Layer 3: Sparkling white-water mist & splash (highpass 2800Hz)
+    // Layer 3: Sparkling white-water mist & splash (highpass 2600Hz)
     const spraySrc = ctx.createBufferSource();
     spraySrc.buffer = buf;
     const sprayFilter = ctx.createBiquadFilter();
     sprayFilter.type = 'highpass';
-    sprayFilter.frequency.setValueAtTime(2800, now);
+    sprayFilter.frequency.setValueAtTime(2600, now);
     const sprayGain = ctx.createGain();
-    sprayGain.gain.value = 0.22;
+    sprayGain.gain.value = 0.3;
     spraySrc.connect(sprayFilter);
     sprayFilter.connect(sprayGain);
     sprayGain.connect(master);
     spraySrc.start(now, 0.4, dur + 0.1);
-  } catch {
-    // ignore
-  }
+  });
 }
 
 /** Coastal sunset lounge chord + glass clink for Primo Molo (Villasimius) */
 export function playPrimoMoloChime(): void {
-  const ctx = getContext();
-  if (!ctx) return;
   stopEasterEggAudio();
-  try {
+  withRunningContext((ctx) => {
     const now = ctx.currentTime + 0.02;
     const master = ctx.createGain();
-    master.gain.setValueAtTime(0.55, now);
+    master.gain.setValueAtTime(0.7, now);
     master.connect(ctx.destination);
     activeEasterGain = master;
 
@@ -422,11 +475,11 @@ export function playPrimoMoloChime(): void {
     chord.forEach((freq, idx) => {
       const t = now + idx * 0.095;
       const osc = ctx.createOscillator();
-      osc.type = 'sine';
+      osc.type = 'triangle';
       osc.frequency.setValueAtTime(freq, t);
       const g = ctx.createGain();
       g.gain.setValueAtTime(0.001, t);
-      g.gain.linearRampToValueAtTime(0.16, t + 0.025);
+      g.gain.linearRampToValueAtTime(0.22, t + 0.025);
       g.gain.exponentialRampToValueAtTime(0.0001, t + 1.15);
       osc.connect(g);
       g.connect(master);
@@ -434,7 +487,7 @@ export function playPrimoMoloChime(): void {
       osc.stop(t + 1.2);
     });
 
-    // Subtle cocktail glass clink at t + 0.55s
+    // Cocktail glass clink at t + 0.55s
     [2480, 3720].forEach((freq, idx) => {
       const t = now + 0.55;
       const osc = ctx.createOscillator();
@@ -442,27 +495,23 @@ export function playPrimoMoloChime(): void {
       osc.frequency.setValueAtTime(freq, t);
       const g = ctx.createGain();
       g.gain.setValueAtTime(0.001, t);
-      g.gain.linearRampToValueAtTime(idx === 0 ? 0.14 : 0.08, t + 0.006);
+      g.gain.linearRampToValueAtTime(idx === 0 ? 0.18 : 0.1, t + 0.006);
       g.gain.exponentialRampToValueAtTime(0.0001, t + 0.42);
       osc.connect(g);
       g.connect(master);
       osc.start(t);
       osc.stop(t + 0.45);
     });
-  } catch {
-    // ignore
-  }
+  });
 }
 
 /** Punchy trap 808 + hi-hat beat drop (Genneruxi — Sgribaz vibe) */
 export function playSgribazBeatDrop(): void {
-  const ctx = getContext();
-  if (!ctx) return;
   stopEasterEggAudio();
-  try {
+  withRunningContext((ctx) => {
     const now = ctx.currentTime + 0.02;
     const master = ctx.createGain();
-    master.gain.setValueAtTime(0.65, now);
+    master.gain.setValueAtTime(0.75, now);
     master.connect(ctx.destination);
     activeEasterGain = master;
 
@@ -477,7 +526,6 @@ export function playSgribazBeatDrop(): void {
       { s: 16, f: 55.0 }, // A1
     ];
 
-    // Deep 808 sub bass slides
     bassNotes.forEach(({ s, f }) => {
       const t = now + s * step;
       const osc = ctx.createOscillator();
@@ -486,7 +534,7 @@ export function playSgribazBeatDrop(): void {
       osc.frequency.exponentialRampToValueAtTime(f, t + 0.06);
       const g = ctx.createGain();
       g.gain.setValueAtTime(0.001, t);
-      g.gain.linearRampToValueAtTime(0.45, t + 0.015);
+      g.gain.linearRampToValueAtTime(0.48, t + 0.015);
       g.gain.exponentialRampToValueAtTime(0.001, t + 0.48);
       osc.connect(g);
       g.connect(master);
@@ -494,7 +542,6 @@ export function playSgribazBeatDrop(): void {
       osc.stop(t + 0.5);
     });
 
-    // Punchy kicks
     kickSteps.forEach((s) => {
       const t = now + s * step;
       const osc = ctx.createOscillator();
@@ -502,7 +549,7 @@ export function playSgribazBeatDrop(): void {
       osc.frequency.setValueAtTime(140, t);
       osc.frequency.exponentialRampToValueAtTime(42, t + 0.09);
       const g = ctx.createGain();
-      g.gain.setValueAtTime(0.38, t);
+      g.gain.setValueAtTime(0.42, t);
       g.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
       osc.connect(g);
       g.connect(master);
@@ -510,7 +557,6 @@ export function playSgribazBeatDrop(): void {
       osc.stop(t + 0.13);
     });
 
-    // Crisp claps/snares + rapid trap hi-hat rolls
     const nBuf = getNoiseBuffer(ctx);
     snareSteps.forEach((s) => {
       const t = now + s * step;
@@ -520,7 +566,7 @@ export function playSgribazBeatDrop(): void {
       f.type = 'bandpass';
       f.frequency.setValueAtTime(1900, t);
       const g = ctx.createGain();
-      g.gain.setValueAtTime(0.28, t);
+      g.gain.setValueAtTime(0.32, t);
       g.gain.exponentialRampToValueAtTime(0.001, t + 0.11);
       src.connect(f);
       f.connect(g);
@@ -540,7 +586,7 @@ export function playSgribazBeatDrop(): void {
         f.type = 'highpass';
         f.frequency.setValueAtTime(7500, ht);
         const g = ctx.createGain();
-        g.gain.setValueAtTime(isRoll ? 0.12 : 0.08, ht);
+        g.gain.setValueAtTime(isRoll ? 0.14 : 0.09, ht);
         g.gain.exponentialRampToValueAtTime(0.001, ht + 0.032);
         src.connect(f);
         f.connect(g);
@@ -549,7 +595,6 @@ export function playSgribazBeatDrop(): void {
       }
     }
 
-    // Dark melodic synth pluck motif (A4 - C5 - B4 - G4)
     const melody = [
       { s: 0, f: 440 },
       { s: 4, f: 523.25 },
@@ -565,11 +610,11 @@ export function playSgribazBeatDrop(): void {
       osc.frequency.setValueAtTime(f, t);
       const filt = ctx.createBiquadFilter();
       filt.type = 'lowpass';
-      filt.frequency.setValueAtTime(1400, t);
-      filt.frequency.exponentialRampToValueAtTime(420, t + 0.25);
+      filt.frequency.setValueAtTime(1600, t);
+      filt.frequency.exponentialRampToValueAtTime(480, t + 0.25);
       const g = ctx.createGain();
       g.gain.setValueAtTime(0.001, t);
-      g.gain.linearRampToValueAtTime(0.11, t + 0.01);
+      g.gain.linearRampToValueAtTime(0.16, t + 0.01);
       g.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
       osc.connect(filt);
       filt.connect(g);
@@ -577,35 +622,60 @@ export function playSgribazBeatDrop(): void {
       osc.start(t);
       osc.stop(t + 0.32);
     });
-  } catch {
-    // ignore
-  }
+  });
 }
 
-/** Speak an Italian phrase energetically via Web Speech API */
+/** Speak an Italian phrase energetically via Web Speech API (safe against Chrome/Safari cancel race & GC bug) */
 export function speakItalianPhrase(
   text: string,
   options: { pitch?: number; rate?: number; preferFemale?: boolean } = {},
 ): void {
   if (typeof window === 'undefined' || isSoundMuted()) return;
-  if ('speechSynthesis' in window) {
+  if (!('speechSynthesis' in window)) return;
+
+  const fire = () => {
+    if (isSoundMuted()) return;
     try {
-      window.speechSynthesis.cancel();
+      const synth = window.speechSynthesis;
+      if (synth.paused) synth.resume();
       const utter = new SpeechSynthesisUtterance(text);
       utter.lang = 'it-IT';
-      utter.rate = options.rate ?? 1.06;
-      utter.pitch = options.pitch ?? 0.92;
+      utter.rate = options.rate ?? 1.05;
+      utter.pitch = options.pitch ?? 0.94;
       utter.volume = 1.0;
-      const voices = window.speechSynthesis.getVoices();
+      const voices = synth.getVoices();
       const itVoices = voices.filter((v) => v.lang.toLowerCase().startsWith('it'));
       const picked = options.preferFemale
         ? itVoices.find((v) => /alice|elsa|federica|paola|silvia|female/i.test(v.name)) || itVoices[0]
         : itVoices.find((v) => /luca|diego|cosimo|giorgio|male/i.test(v.name)) || itVoices[0];
       if (picked) utter.voice = picked;
-      window.speechSynthesis.speak(utter);
+      activeUtterance = utter;
+      utter.onend = () => {
+        if (activeUtterance === utter) activeUtterance = null;
+      };
+      utter.onerror = () => {
+        if (activeUtterance === utter) activeUtterance = null;
+      };
+      synth.speak(utter);
     } catch {
       // ignore speech synthesis restrictions
     }
+  };
+
+  try {
+    const synth = window.speechSynthesis;
+    if (synth.speaking || synth.pending) {
+      synth.cancel();
+      // Chrome/Safari bug: speaking in the same tick as cancel() silently drops the utterance!
+      pendingSpeechTimer = window.setTimeout(() => {
+        pendingSpeechTimer = null;
+        fire();
+      }, 85);
+    } else {
+      fire();
+    }
+  } catch {
+    // ignore
   }
 }
 
@@ -613,38 +683,31 @@ export function speakItalianPhrase(
 export function playKekkedduFallback(): void {
   if (typeof window === 'undefined' || isSoundMuted()) return;
   stopEasterEggAudio();
-  const ctx = getContext();
-  if (ctx) {
-    try {
-      const now = ctx.currentTime + 0.01;
-      const osc = ctx.createOscillator();
-      osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(260, now);
-      osc.frequency.linearRampToValueAtTime(420, now + 0.14);
-      const g = ctx.createGain();
-      g.gain.setValueAtTime(0.001, now);
-      g.gain.linearRampToValueAtTime(0.13, now + 0.02);
-      g.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
-      osc.connect(g);
-      g.connect(ctx.destination);
-      osc.start(now);
-      osc.stop(now + 0.2);
-    } catch {
-      // ignore
-    }
-  }
-  speakItalianPhrase('Lillilalla al burro!', { pitch: 0.84, rate: 1.08 });
+  withRunningContext((ctx) => {
+    const now = ctx.currentTime + 0.01;
+    const osc = ctx.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(260, now);
+    osc.frequency.linearRampToValueAtTime(440, now + 0.14);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(0.18, now + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+    osc.connect(g);
+    g.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.22);
+  });
+  speakItalianPhrase('Lillilalla al burro!', { pitch: 0.86, rate: 1.06 });
 }
 
 /** Sconvolts Curva Nord stadium drum chant + crowd roar fallback (Sant'Elia) */
 export function playSconvoltsStadiumChant(): void {
-  const ctx = getContext();
-  if (!ctx) return;
   stopEasterEggAudio();
-  try {
+  withRunningContext((ctx) => {
     const now = ctx.currentTime + 0.02;
     const master = ctx.createGain();
-    master.gain.setValueAtTime(0.7, now);
+    master.gain.setValueAtTime(0.8, now);
     master.connect(ctx.destination);
     activeEasterGain = master;
 
@@ -658,10 +721,10 @@ export function playSconvoltsStadiumChant(): void {
       const t = now + b * beat;
       const osc = ctx.createOscillator();
       osc.type = 'sine';
-      osc.frequency.setValueAtTime(118, t);
-      osc.frequency.exponentialRampToValueAtTime(46, t + 0.14);
+      osc.frequency.setValueAtTime(125, t);
+      osc.frequency.exponentialRampToValueAtTime(48, t + 0.15);
       const g = ctx.createGain();
-      g.gain.setValueAtTime(0.55, t);
+      g.gain.setValueAtTime(0.62, t);
       g.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
       osc.connect(g);
       g.connect(master);
@@ -676,50 +739,44 @@ export function playSconvoltsStadiumChant(): void {
       const f = ctx.createBiquadFilter();
       f.type = 'bandpass';
       f.frequency.setValueAtTime(1450, t);
-      f.Q.setValueAtTime(1.1, t);
+      f.Q.setValueAtTime(1.0, t);
       const g = ctx.createGain();
-      g.gain.setValueAtTime(0.36, t);
-      g.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
+      g.gain.setValueAtTime(0.42, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
       src.connect(f);
       f.connect(g);
       g.connect(master);
-      src.start(t, 0, 0.17);
+      src.start(t, 0, 0.18);
     });
 
-    // Stadium crowd roar swell
     const roarSrc = ctx.createBufferSource();
     roarSrc.buffer = getLongNoiseBuffer(ctx);
     const roarFilter = ctx.createBiquadFilter();
     roarFilter.type = 'bandpass';
-    roarFilter.frequency.setValueAtTime(620, now);
+    roarFilter.frequency.setValueAtTime(640, now);
     roarFilter.Q.setValueAtTime(0.9, now);
     const roarGain = ctx.createGain();
     roarGain.gain.setValueAtTime(0.001, now);
-    roarGain.gain.linearRampToValueAtTime(0.28, now + 0.45);
-    roarGain.gain.setValueAtTime(0.26, now + 1.8);
+    roarGain.gain.linearRampToValueAtTime(0.36, now + 0.4);
+    roarGain.gain.setValueAtTime(0.32, now + 1.8);
     roarGain.gain.exponentialRampToValueAtTime(0.001, now + 2.5);
     roarSrc.connect(roarFilter);
     roarFilter.connect(roarGain);
     roarGain.connect(master);
     roarSrc.start(now, 0, 2.6);
-  } catch {
-    // ignore
-  }
+  });
 }
 
 /** Cool Caddish summer coastal synth riff fallback (Torre delle Stelle) */
 export function playCoolCaddishRiff(): void {
-  const ctx = getContext();
-  if (!ctx) return;
   stopEasterEggAudio();
-  try {
+  withRunningContext((ctx) => {
     const now = ctx.currentTime + 0.02;
     const master = ctx.createGain();
-    master.gain.setValueAtTime(0.58, now);
+    master.gain.setValueAtTime(0.7, now);
     master.connect(ctx.destination);
     activeEasterGain = master;
 
-    // Bright Sardinian summer pop/reggae-sun chord groove
     const notes = [
       { t: 0.0, f: 523.25 }, // C5
       { t: 0.18, f: 659.25 }, // E5
@@ -737,46 +794,38 @@ export function playCoolCaddishRiff(): void {
       osc.frequency.setValueAtTime(f, start);
       const g = ctx.createGain();
       g.gain.setValueAtTime(0.001, start);
-      g.gain.linearRampToValueAtTime(0.24, start + 0.015);
-      g.gain.exponentialRampToValueAtTime(0.001, start + 0.24);
+      g.gain.linearRampToValueAtTime(0.28, start + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.001, start + 0.25);
       osc.connect(g);
       g.connect(master);
       osc.start(start);
-      osc.stop(start + 0.26);
+      osc.stop(start + 0.27);
     });
-  } catch {
-    // ignore
-  }
+  });
 }
 
 /** Sonia 2 Euro fallback: metallic 2-euro coin clink + "Me li dai due euro?" (Bonaria) */
 export function playSoniaFallback(): void {
   if (typeof window === 'undefined' || isSoundMuted()) return;
   stopEasterEggAudio();
-  const ctx = getContext();
-  if (ctx) {
-    try {
-      const now = ctx.currentTime + 0.01;
-      // Double metallic coin chime
-      [
-        { t: 0, f: 2637 },
-        { t: 0.09, f: 3520 },
-      ].forEach(({ t, f }) => {
-        const osc = ctx.createOscillator();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(f, now + t);
-        const g = ctx.createGain();
-        g.gain.setValueAtTime(0.001, now + t);
-        g.gain.linearRampToValueAtTime(0.18, now + t + 0.005);
-        g.gain.exponentialRampToValueAtTime(0.0001, now + t + 0.34);
-        osc.connect(g);
-        g.connect(ctx.destination);
-        osc.start(now + t);
-        osc.stop(now + t + 0.36);
-      });
-    } catch {
-      // ignore
-    }
-  }
+  withRunningContext((ctx) => {
+    const now = ctx.currentTime + 0.01;
+    [
+      { t: 0, f: 2637 },
+      { t: 0.09, f: 3520 },
+    ].forEach(({ t, f }) => {
+      const osc = ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(f, now + t);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.001, now + t);
+      g.gain.linearRampToValueAtTime(0.24, now + t + 0.005);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + t + 0.36);
+      osc.connect(g);
+      g.connect(ctx.destination);
+      osc.start(now + t);
+      osc.stop(now + t + 0.38);
+    });
+  });
   speakItalianPhrase('Me li dai due euro?', { pitch: 1.08, rate: 1.02, preferFemale: true });
 }

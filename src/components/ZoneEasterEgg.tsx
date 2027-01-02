@@ -25,6 +25,7 @@ export interface ZoneEasterEggEvent {
   kind: ZoneEasterEggKind;
   territoryId: string;
   clipIndex?: number;
+  playedInClick?: boolean;
 }
 
 interface CharacterConfig {
@@ -112,6 +113,18 @@ function playFallbackForKind(kind: ZoneEasterEggKind): void {
   }
 }
 
+export function playZoneEasterEggAudio(kind: ZoneEasterEggKind, clipIndex = 0): void {
+  if (isSoundMuted()) return;
+  const media = getZoneMedia(kind);
+  const activeAudio =
+    media.audioClips.length > 0 ? media.audioClips[clipIndex % media.audioClips.length] : null;
+  if (activeAudio) {
+    playOptionalClipOrFallback(activeAudio, () => playFallbackForKind(kind));
+  } else {
+    playFallbackForKind(kind);
+  }
+}
+
 interface ZoneEasterEggBannerProps {
   event: ZoneEasterEggEvent;
   onClose: () => void;
@@ -127,22 +140,16 @@ export const ZoneEasterEggBanner: React.FC<ZoneEasterEggBannerProps> = ({ event,
     media.audioClips.length > 0 ? media.audioClips[clipIdx % media.audioClips.length] : null;
 
   const triggerAudio = () => {
-    if (isSoundMuted()) return;
-    if (activeAudio) {
-      playOptionalClipOrFallback(activeAudio, () => playFallbackForKind(event.kind));
-    } else {
-      playFallbackForKind(event.kind);
-    }
+    playZoneEasterEggAudio(event.kind, clipIdx);
   };
 
   useEffect(() => {
     if (lastPlayedIdRef.current === event.id) return;
     lastPlayedIdRef.current = event.id;
-    triggerAudio();
-
-    return () => {
-      stopEasterEggAudio();
-    };
+    // Skip re-firing if audio was already started synchronously inside the user's click handler
+    if (!event.playedInClick) {
+      triggerAudio();
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [event.id]);
 

@@ -47,6 +47,7 @@ import { CombatBanner } from './CombatBanner';
 import {
   ZoneEasterEggBanner,
   getZoneEasterEggKind,
+  playZoneEasterEggAudio,
   type ZoneEasterEggEvent,
 } from './ZoneEasterEgg';
 import {
@@ -144,7 +145,13 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
   useEffect(() => {
     const onFirstGesture = () => unlockAudio();
     window.addEventListener('pointerdown', onFirstGesture, { passive: true });
-    return () => window.removeEventListener('pointerdown', onFirstGesture);
+    window.addEventListener('touchend', onFirstGesture, { passive: true });
+    window.addEventListener('click', onFirstGesture, { passive: true });
+    return () => {
+      window.removeEventListener('pointerdown', onFirstGesture);
+      window.removeEventListener('touchend', onFirstGesture);
+      window.removeEventListener('click', onFirstGesture);
+    };
   }, []);
 
   useEffect(() => {
@@ -1491,11 +1498,13 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
           setOpenModal('none');
           const nextClip = eggClipCounters.current[kind] ?? 0;
           eggClipCounters.current[kind] = nextClip + 1;
+          playZoneEasterEggAudio(kind, nextClip);
           setActiveEasterEgg({
             id: `preview-${Date.now()}-${kind}`,
             kind,
             territoryId,
             clipIndex: nextClip,
+            playedInClick: true,
           });
         }}
         onLeave={() => {
