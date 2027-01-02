@@ -4332,34 +4332,34 @@ dialog.app-modal::backdrop {
 
 @keyframes sailboat-glide-east {
   0% {
-    transform: translate3d(-120px, 8px, 0);
+    transform: translate3d(-135px, 12px, 0);
     opacity: 0;
   }
-  10% {
+  12% {
     opacity: 0.92;
   }
-  90% {
+  88% {
     opacity: 0.92;
   }
   100% {
-    transform: translate3d(240px, -10px, 0);
+    transform: translate3d(150px, 24px, 0);
     opacity: 0;
   }
 }
 
 @keyframes sailboat-glide-west {
   0% {
-    transform: translate3d(130px, -6px, 0);
+    transform: translate3d(145px, -8px, 0);
     opacity: 0;
   }
-  10% {
+  12% {
     opacity: 0.9;
   }
-  90% {
+  88% {
     opacity: 0.9;
   }
   100% {
-    transform: translate3d(-230px, 12px, 0);
+    transform: translate3d(-165px, 10px, 0);
     opacity: 0;
   }
 }

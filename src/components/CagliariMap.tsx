@@ -1062,10 +1062,10 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
             </g>
           ))}
 
-          {/* Smoothly Cruising Mediterranean Sailboats in Golfo degli Angeli */}
+          {/* Smoothly Cruising Mediterranean Sailboats in Open Golfo degli Angeli & Mar Mediterraneo */}
           {[
-            { x: 390, y: 690, scale: 0.92, dir: 'east' as const, delay: '-8s' },
-            { x: 1090, y: 744, scale: 0.84, dir: 'west' as const, delay: '-19s' },
+            { x: 350, y: 742, scale: 0.92, dir: 'east' as const, delay: '-8s' },
+            { x: 1030, y: 748, scale: 0.84, dir: 'west' as const, delay: '-19s' },
           ].map((boat, idx) => (
             <g key={`boat-${idx}`} transform={`translate(${boat.x}, ${boat.y})`}>
               <g
@@ -1099,9 +1099,9 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
 
           {/* Arc-Leaping Bottlenose Dolphins in Golfo degli Angeli & Mar Mediterraneo */}
           {[
-            { x: 486, y: 706, scale: 1.08, flip: 1, delay: '-1.5s', dur: '9.5s' },
-            { x: 526, y: 720, scale: 0.84, flip: 1, delay: '-2.15s', dur: '9.5s' },
-            { x: 1018, y: 672, scale: 1.0, flip: -1, delay: '-5.8s', dur: '11.2s' },
+            { x: 472, y: 706, scale: 1.08, flip: 1, delay: '-1.5s', dur: '9.5s' },
+            { x: 508, y: 726, scale: 0.84, flip: 1, delay: '-2.15s', dur: '9.5s' },
+            { x: 1018, y: 686, scale: 1.0, flip: -1, delay: '-5.8s', dur: '11.2s' },
           ].map((d, idx) => (
             <g
               key={`dolphin-${idx}`}
