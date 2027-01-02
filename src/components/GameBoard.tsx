@@ -1237,7 +1237,8 @@ export const GameBoard: React.FC<GameBoardProps> = ({
           variant="board"
         />
 
-        <div className="map-overlays">
+        {/* Top-left compact notification stack (over open sea, out of players' way) */}
+        <div className="map-toasts-tl">
           {/* Online reconnect status banner */}
           {showDisconnectedBanner && (
             <div className="map-toast conn-toast" role="status" aria-live="polite">
@@ -1290,11 +1291,6 @@ export const GameBoard: React.FC<GameBoardProps> = ({
             </div>
           )}
 
-          {/* Celebratory Card Tris Animation Banner (visible to ALL players!) */}
-          {activeTris && !showCombatToast && (
-            <TrisBanner tris={activeTris} onClose={() => setActiveTris(null)} />
-          )}
-
           {/* Error, hint, or newly drawn card toast */}
           {(snapshot.error || hintMsg || cardToast) && (
             <div
@@ -1316,6 +1312,14 @@ export const GameBoard: React.FC<GameBoardProps> = ({
                 <X size={16} aria-hidden="true" />
               </button>
             </div>
+          )}
+        </div>
+
+        {/* Centered major overlays (Tris celebration & draggable Combat dice banner) */}
+        <div className="map-overlays">
+          {/* Celebratory Card Tris Animation Banner (visible to ALL players!) */}
+          {activeTris && !showCombatToast && (
+            <TrisBanner tris={activeTris} onClose={() => setActiveTris(null)} />
           )}
 
           {/* Live Animated Combat Dice & Outcome Banner */}

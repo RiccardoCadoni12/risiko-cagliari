@@ -1389,7 +1389,25 @@ input:focus-visible,
   box-shadow: var(--shadow-float);
 }
 
-/* Stacked non-overlapping overlays anchored at top of .map-area (compact & semi-transparent) */
+/* Top-left notification stack anchored over empty open sea so territories stay clear */
+.map-toasts-tl {
+  position: absolute;
+  top: 0.45rem;
+  left: max(0.5rem, env(safe-area-inset-left, 0px));
+  max-width: min(92%, 340px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.32rem;
+  z-index: 31;
+  pointer-events: none;
+}
+
+.map-toasts-tl > * {
+  max-width: 100%;
+}
+
+/* Stacked non-overlapping overlays anchored at top center of .map-area (Tris & draggable Combat) */
 .map-overlays {
   position: absolute;
   top: 0.42rem;
