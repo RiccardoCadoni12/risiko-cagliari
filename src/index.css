@@ -5514,6 +5514,176 @@ dialog.app-modal::backdrop {
   border-color: rgba(244, 207, 91, 0.34);
 }
 
+/* Complete Night-Theme Contrast Audit: Mission, Zones, Info, Chat, Victory & Dock */
+:root[data-theme='night'] .game-shell {
+  background: #091a2e;
+}
+
+:root[data-theme='night'] .mission-badge {
+  color: #f4cf5b;
+}
+
+:root[data-theme='night'] .mission-zones-checklist {
+  background: rgba(8, 22, 38, 0.72);
+  border-color: rgba(244, 207, 91, 0.24);
+  color: #f6efe2;
+}
+
+:root[data-theme='night'] .mission-zone-item {
+  background: #122d4c;
+  border-color: rgba(244, 207, 91, 0.24);
+  color: #f6efe2;
+}
+
+:root[data-theme='night'] .mission-zone-item.is-done {
+  background: #0f3a27;
+  border-color: rgba(74, 222, 128, 0.45);
+  color: #bbf7d0;
+}
+
+:root[data-theme='night'] .mission-zones-checklist li.is-done {
+  color: #6ee7b7;
+}
+
+:root[data-theme='night'] .mission-zone-count {
+  color: #b7d4f0;
+}
+
+:root[data-theme='night'] .mission-missing-list {
+  color: #fda4af;
+}
+
+:root[data-theme='night'] .mission-sub-status {
+  color: #f4eee1;
+}
+
+:root[data-theme='night'] .zone-bonus-pill {
+  background: rgba(244, 207, 91, 0.16);
+  color: #fde68a;
+  border: 1px solid rgba(244, 207, 91, 0.34);
+}
+
+:root[data-theme='night'] .share-strip {
+  background: #0a1c31;
+  border: 1px solid rgba(244, 207, 91, 0.3);
+  color: #f6efe2;
+}
+
+:root[data-theme='night'] .info-duration-value {
+  color: #7cc0ff;
+}
+
+:root[data-theme='night'] .log-conquest {
+  background: #0f3223;
+  color: #d1fae5;
+}
+
+:root[data-theme='night'] .log-victory {
+  background: #2f2409;
+  color: #fde68a;
+}
+
+:root[data-theme='night'] .leave-confirm-box {
+  background: #3a121b;
+  border-color: rgba(251, 113, 133, 0.45);
+}
+
+:root[data-theme='night'] .leave-confirm-msg,
+:root[data-theme='night'] .offline-alert-text {
+  color: #fecdd3;
+}
+
+:root[data-theme='night'] .bot-takeover-btn.urgent {
+  background: #3a121b;
+  border-color: #fb7185;
+  color: #fecdd3;
+}
+
+:root[data-theme='night'] .victory-duration-pill {
+  background: rgba(9, 24, 42, 0.8);
+  color: #ffe8a3;
+  border-color: rgba(244, 207, 91, 0.34);
+}
+
+:root[data-theme='night'] .chat-tendina-header {
+  background: #091a2e;
+  color: #ffe8a3;
+  border-bottom: 1px solid rgba(244, 207, 91, 0.22);
+}
+
+:root[data-theme='night'] .chat-messages-list {
+  background: #081626;
+}
+
+:root[data-theme='night'] .chat-input {
+  background: #0c2036;
+  color: #f6efe2;
+  border-color: rgba(244, 207, 91, 0.28);
+}
+
+:root[data-theme='night'] .chat-input::placeholder {
+  color: #7c99b8;
+}
+
+:root[data-theme='night'] .lobby-chat-btn.active {
+  background: #f4cf5b;
+  border-color: #ffe680;
+  color: #161004;
+}
+
+:root[data-theme='night'] .combat-close-btn {
+  background: #1a3b61;
+  color: #f6efe2;
+}
+
+:root[data-theme='night'] .att-chip {
+  background: #14365c;
+  color: #bfdbfe;
+}
+
+:root[data-theme='night'] .def-chip {
+  background: #451520;
+  color: #fecdd3;
+}
+
+:root[data-theme='night'] .btn-secondary:hover:not(:disabled) {
+  background: #1e426c;
+}
+
+:root[data-theme='night'] .hud-labeled-btn.pulse-alert {
+  background: #42131d;
+  border-color: #fb7185;
+  color: #fecdd3;
+}
+
+:root[data-theme='night'] .player-pill:hover {
+  background: #18375a;
+  border-color: rgba(244, 207, 91, 0.34);
+}
+
+:root[data-theme='night'] .conn-connected {
+  background: #103827;
+  color: #86efac;
+}
+
+:root[data-theme='night'] .conn-connecting,
+:root[data-theme='night'] .conn-reconnecting {
+  background: #332508;
+  color: #fde68a;
+}
+
+:root[data-theme='night'] .conn-error,
+:root[data-theme='night'] .alert-banner {
+  background: #42131d;
+  color: #fecdd3;
+  border-color: rgba(251, 113, 133, 0.45);
+}
+
+:root[data-theme='night'] .risiko-card .card-bonus-tag {
+  background: #dff5ea;
+  color: #115435;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .battle-arc-live,
   .combat-impact-ring,
