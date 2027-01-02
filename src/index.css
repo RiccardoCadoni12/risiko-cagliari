@@ -1389,16 +1389,13 @@ input:focus-visible,
   box-shadow: var(--shadow-float);
 }
 
-/* Stacked non-overlapping overlays anchored at bottom over open Golfo degli Angeli sea
-   so upper & central Cagliari territories (Sestu, Quartucciu, Pirri, Castello) stay 100% unobstructed! */
+/* Stacked non-overlapping overlays anchored at top of .map-area (compact & semi-transparent) */
 .map-overlays {
   position: absolute;
-  top: auto;
-  bottom: 0.45rem;
-  left: 0.45rem;
-  right: 3.55rem;
-  width: auto;
-  transform: none;
+  top: 0.42rem;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(94%, 420px);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1407,28 +1404,8 @@ input:focus-visible,
   pointer-events: none;
 }
 
-@media (min-width: 960px) {
-  .map-overlays {
-    left: 50%;
-    right: auto;
-    transform: translateX(-50%);
-    width: min(92%, 412px);
-    bottom: 0.55rem;
-  }
-}
-
 .map-overlays > * {
   max-width: 100%;
-}
-
-.map-overlays .zone-easter-egg {
-  position: relative;
-  bottom: auto;
-  left: auto;
-  right: auto;
-  transform: none;
-  width: min(100%, 364px);
-  pointer-events: auto;
 }
 
 .map-toast {
@@ -1438,26 +1415,28 @@ input:focus-visible,
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
-  padding: 0.36rem 0.68rem;
+  padding: 0.36rem 0.7rem;
   border-radius: 999px;
-  box-shadow: var(--shadow-float);
+  box-shadow: 0 8px 22px rgba(6, 20, 36, 0.28);
+  backdrop-filter: blur(7px);
+  -webkit-backdrop-filter: blur(7px);
   font-size: 0.76rem;
   font-weight: 700;
   pointer-events: auto;
 }
 
 .reinforce-live-toast {
-  background: rgba(17, 45, 71, 0.92);
+  background: rgba(17, 45, 71, 0.74);
   color: #fffdf8;
   border: 1px solid rgba(255, 255, 255, 0.24);
   pointer-events: none;
-  animation: toast-pop-in 0.22s ease-out;
+  animation: toast-pop-in 0.2s ease-out;
 }
 
 @keyframes toast-pop-in {
   from {
     opacity: 0;
-    transform: translateY(8px) scale(0.96);
+    transform: translateY(-8px) scale(0.96);
   }
   to {
     opacity: 1;
@@ -1466,24 +1445,24 @@ input:focus-visible,
 }
 
 .error-toast {
-  background: #971b28;
+  background: rgba(151, 27, 40, 0.82);
   color: #fff;
 }
 
 .hint-toast {
-  background: var(--sea-deep);
+  background: rgba(17, 45, 71, 0.74);
   color: #ffe9b3;
   border: 1px solid rgba(255, 226, 153, 0.35);
 }
 
 .card-toast {
-  background: #135e3e;
+  background: rgba(19, 94, 62, 0.78);
   color: #ffffff;
   border: 1px solid rgba(255, 255, 255, 0.3);
 }
 
 .conn-toast {
-  background: #8c5504;
+  background: rgba(140, 85, 4, 0.82);
   color: #ffffff;
   border: 1px solid rgba(255, 226, 153, 0.4);
 }
@@ -1522,16 +1501,18 @@ input:focus-visible,
 =========================== */
 .combat-banner {
   width: min(100%, 400px);
-  background: rgba(248, 243, 234, 0.98);
+  background: rgba(248, 243, 234, 0.84);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   border: 2px solid rgba(17, 45, 71, 0.34);
   border-radius: var(--radius-md);
   padding: 0.52rem 0.65rem 0.58rem;
-  box-shadow: 0 14px 34px rgba(6, 20, 36, 0.42);
+  box-shadow: 0 12px 28px rgba(6, 20, 36, 0.36);
   display: flex;
   flex-direction: column;
   gap: 0.45rem;
   pointer-events: auto;
-  animation: toast-pop-in 0.24s cubic-bezier(0.18, 0.89, 0.32, 1.28);
+  animation: toast-pop-in 0.22s cubic-bezier(0.18, 0.89, 0.32, 1.28);
 }
 
 .combat-banner.is-conquest {
@@ -3432,12 +3413,12 @@ dialog.app-modal::backdrop {
 }
 
 .chat-preview-toast {
-  background: rgba(255, 253, 248, 0.97);
+  background: rgba(255, 253, 248, 0.78);
   color: var(--ink);
   border: 1px solid var(--border-strong);
   text-align: left;
   cursor: pointer;
-  animation: toast-pop-in 0.22s ease-out;
+  animation: toast-pop-in 0.2s ease-out;
 }
 
 .chat-preview-body {
@@ -5442,7 +5423,7 @@ dialog.app-modal::backdrop {
 }
 
 :root[data-theme='night'] .combat-banner {
-  background: rgba(11, 27, 46, 0.96);
+  background: rgba(11, 27, 46, 0.80);
   border-color: rgba(244, 207, 91, 0.42);
   color: #f4eee1;
 }
@@ -5528,9 +5509,9 @@ dialog.app-modal::backdrop {
 :root[data-theme='night'] .card-toast,
 :root[data-theme='night'] .reinforce-live-toast,
 :root[data-theme='night'] .chat-preview-toast {
-  background: rgba(13, 33, 56, 0.96);
+  background: rgba(13, 33, 56, 0.72);
   color: #f6efe2;
-  border-color: rgba(244, 207, 91, 0.36);
+  border-color: rgba(244, 207, 91, 0.34);
 }
 
 @media (prefers-reduced-motion: reduce) {

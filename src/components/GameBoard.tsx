@@ -382,7 +382,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
         text: `${actor?.name ?? 'Giocatore'} piazza +${ev.amount} su ${tName}`,
         color: col,
       });
-      const t = window.setTimeout(() => setReinforceToast(null), 2600);
+      const t = window.setTimeout(() => setReinforceToast(null), 1500);
       return () => window.clearTimeout(t);
     }
   }, [game.lastReinforce?.id, game.players, snapshot.myPlayerId]);
@@ -403,7 +403,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
     }
     const t = window.setTimeout(() => {
       setActiveTris((cur) => (cur?.id === tris.id ? null : cur));
-    }, 5600);
+    }, 3800);
     return () => window.clearTimeout(t);
   }, [game.lastTris?.id]);
 
@@ -437,7 +437,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
       setChatPreview(latestChatMsg);
       const t = window.setTimeout(() => {
         setChatPreview((cur) => (cur?.id === latestChatMsg.id ? null : cur));
-      }, 3800);
+      }, 2400);
       return () => window.clearTimeout(t);
     }
   }, [latestChatMsg?.id, chatOpen, snapshot.myPlayerId]);
@@ -462,7 +462,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
 
   useEffect(() => {
     if (!cardToast) return;
-    const t = window.setTimeout(() => setCardToast(null), 5500);
+    const t = window.setTimeout(() => setCardToast(null), 3000);
     return () => window.clearTimeout(t);
   }, [cardToast]);
 
@@ -472,7 +472,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
 
   useEffect(() => {
     if (!hintMsg) return;
-    const t = window.setTimeout(() => setHintMsg(null), 3600);
+    const t = window.setTimeout(() => setHintMsg(null), 2000);
     return () => window.clearTimeout(t);
   }, [hintMsg]);
 
@@ -507,7 +507,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
     }
   }, [game.turnNumber, game.currentPlayerIndex, isMyTurn]);
 
-  // Live animated dice combat banner ONLY when a genuinely new combat.id arrives (stays visible 12s or until closed)
+  // Live animated dice combat banner ONLY when a genuinely new combat.id arrives (stays visible 7s or until closed)
   useEffect(() => {
     const ev = game.lastCombat;
     if (!ev || ev.id === seenCombatId.current) return;
@@ -541,7 +541,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
       });
     }
 
-    const hideTimer = window.setTimeout(() => setShowCombatToast(false), 12_000);
+    const hideTimer = window.setTimeout(() => setShowCombatToast(false), 7_000);
     // Safety fallback so map numbers can never remain frozen if banner was unmounted/hidden
     const maxRollMs = ev.blitzRolls && ev.blitzRolls > 1 ? 2100 : 1700;
     const settleFallback = window.setTimeout(() => {
@@ -1318,14 +1318,6 @@ export const GameBoard: React.FC<GameBoardProps> = ({
             </div>
           )}
 
-          {/* CAGLIARI ZONE ATTACK EASTER EGGS (stacked cleanly inside bottom overlay dock) */}
-          {activeEasterEgg && (
-            <ZoneEasterEggBanner
-              event={activeEasterEgg}
-              onClose={() => setActiveEasterEgg(null)}
-            />
-          )}
-
           {/* Live Animated Combat Dice & Outcome Banner */}
           {showCombatToast && game.lastCombat && (
             <CombatBanner
@@ -1357,6 +1349,14 @@ export const GameBoard: React.FC<GameBoardProps> = ({
           selectableIds={selectableIds}
           onSelectTerritory={handleSelectTerritory}
         />
+
+        {/* CAGLIARI ZONE ATTACK EASTER EGGS (Primo Molo · Checcheddu · Sgribaz · Pirri Cascata · ecc.) */}
+        {activeEasterEgg && (
+          <ZoneEasterEggBanner
+            event={activeEasterEgg}
+            onClose={() => setActiveEasterEgg(null)}
+          />
+        )}
       </main>
 
       {/* BOTTOM CONTEXTUAL ACTION DOCK */}
