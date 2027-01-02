@@ -1,6 +1,8 @@
 import type { ZoneId } from '../data/cagliariMap';
 
-export type PlayerColorId = 'rosso' | 'blu' | 'oro' | 'verde';
+export const MAX_PLAYERS = 6;
+
+export type PlayerColorId = 'rosso' | 'blu' | 'oro' | 'verde' | 'viola' | 'nero';
 
 export interface PlayerColorDef {
   id: PlayerColorId;
@@ -42,6 +44,22 @@ export const PLAYER_COLORS: PlayerColorDef[] = [
     fill: '#1E8254',
     dark: '#115435',
     light: '#E4F7EE',
+    text: '#FFFFFF',
+  },
+  {
+    id: 'viola',
+    name: 'Viola Fenicottero',
+    fill: '#7C3AED',
+    dark: '#5321A8',
+    light: '#F3EBFF',
+    text: '#FFFFFF',
+  },
+  {
+    id: 'nero',
+    name: 'Nero Nuraghe',
+    fill: '#2A303C',
+    dark: '#12161E',
+    light: '#E5E7EB',
     text: '#FFFFFF',
   },
 ];

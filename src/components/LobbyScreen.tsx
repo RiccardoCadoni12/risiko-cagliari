@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import {
   COLOR_BY_ID,
+  MAX_PLAYERS,
   PLAYER_COLORS,
   type GameMode,
   type PlayerColorId,
@@ -236,9 +237,9 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
           <section className="players-block">
             <div className="players-header">
               <h2 className="section-heading">
-                <Users size={17} aria-hidden="true" /> Giocatori ({room.lobbyPlayers.length}/4)
+                <Users size={17} aria-hidden="true" /> Giocatori ({room.lobbyPlayers.length}/{MAX_PLAYERS})
               </h2>
-              {isHost && room.lobbyPlayers.length < 4 && (
+              {isHost && room.lobbyPlayers.length < MAX_PLAYERS && (
                 <button
                   type="button"
                   className="btn-ghost-sm"
@@ -284,17 +285,21 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                 );
               })}
 
-              {Array.from({ length: Math.max(0, 4 - room.lobbyPlayers.length) }).map((_, idx) => (
-                <li key={`empty-${idx}`} className="lobby-player-item empty-slot">
+              {room.lobbyPlayers.length < MAX_PLAYERS && (
+                <li className="lobby-player-item empty-slot">
                   <span className="player-avatar empty-avatar" aria-hidden="true">
                     <UserPlus size={16} />
                   </span>
                   <div className="lobby-player-meta">
-                    <strong>In attesa di un giocatore...</strong>
-                    <span>Apri il link da un altro cellulare</span>
+                    <strong>
+                      {MAX_PLAYERS - room.lobbyPlayers.length === 1
+                        ? '1 posto libero'
+                        : `${MAX_PLAYERS - room.lobbyPlayers.length} posti liberi (fino a ${MAX_PLAYERS} giocatori)`}
+                    </strong>
+                    <span>Apri il link da un altro cellulare, tablet o PC — oppure aggiungi un Bot</span>
                   </div>
                 </li>
-              ))}
+              )}
             </ul>
           </section>
 
@@ -440,8 +445,8 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
               </button>
             </div>
             <p className="panel-note">
-              Crea una stanza gratuita con codice a 4 lettere e invita fino a 3 amici dai loro
-              telefoni tramite link WhatsApp.
+              Crea una stanza gratuita con codice a 4 lettere e invita fino a 5 amici (da 2 a 6
+              giocatori) da smartphone, tablet o PC tramite link WhatsApp.
             </p>
             <button
               type="button"
@@ -450,7 +455,9 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
               onClick={() => manager.hostOnlineRoom(name || 'Giocatore 1', selectedMode)}
             >
               <Play size={18} aria-hidden="true" />
-              {snapshot.status === 'connecting' ? 'Creazione stanza...' : 'Crea Stanza 4 Giocatori'}
+              {snapshot.status === 'connecting'
+                ? 'Creazione stanza...'
+                : 'Crea Stanza (2–6 Giocatori)'}
             </button>
           </section>
         )}
@@ -515,16 +522,21 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
             </div>
             <div className="local-pickers">
               <div className="picker-row">
-                <span>Giocatori umani (stesso telefono)</span>
-                <div className="stepper">
-                  {[1, 2, 3, 4].map((n) => (
+                <span>Giocatori umani (stesso dispositivo)</span>
+                <div className="stepper stepper-6">
+                  {[1, 2, 3, 4, 5, 6].map((n) => (
                     <button
                       key={n}
                       type="button"
                       className={`step-btn ${localHumans === n ? 'active' : ''}`}
+                      aria-pressed={localHumans === n}
                       onClick={() => {
                         setLocalHumans(n);
-                        setLocalBots((b) => Math.min(b, 4 - n));
+                        setLocalBots((b) => {
+                          const maxB = MAX_PLAYERS - n;
+                          const minB = n === 1 ? 1 : 0;
+                          return Math.max(minB, Math.min(b, maxB));
+                        });
                       }}
                     >
                       {n}
@@ -534,15 +546,16 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
               </div>
               <div className="picker-row">
                 <span>Avversari Bot IA</span>
-                <div className="stepper">
-                  {[0, 1, 2, 3].map((b) => {
-                    const disabled = localHumans + b > 4 || localHumans + b < 2;
+                <div className="stepper stepper-6">
+                  {[0, 1, 2, 3, 4, 5].map((b) => {
+                    const disabled = localHumans + b > MAX_PLAYERS || localHumans + b < 2;
                     return (
                       <button
                         key={b}
                         type="button"
                         disabled={disabled}
                         className={`step-btn ${localBots === b ? 'active' : ''}`}
+                        aria-pressed={localBots === b}
                         onClick={() => setLocalBots(b)}
                       >
                         {b}

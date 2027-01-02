@@ -678,4 +678,44 @@ describe('Risiko Grande Cagliari Engine', () => {
     expect(otherView.lastTris?.comboLabel).toBe('3 Ichnusa');
     expect(otherView.lastTris?.totalBonus).toBe(6);
   });
+
+  it('supports 5 and 6 players with classic Risiko armies (25 / 20), fair 42-territory deal, and distinct non-trivial missions', () => {
+    const sixPlayers: LobbyPlayer[] = [
+      ...SAMPLE_4_PLAYERS,
+      { id: 'p5', name: 'Amsicora', color: 'viola', isBot: false, isHost: false, connected: true, ready: true },
+      { id: 'p6', name: 'Mariano', color: 'nero', isBot: true, isHost: false, connected: true, ready: true },
+    ];
+
+    // 5 players: 8/8/8/9/9 territories, 25 armies each
+    const state5 = createInitialGameState(sixPlayers.slice(0, 5), 'missions', () => 0.37);
+    expect(state5.players).toHaveLength(5);
+    let total5 = 0;
+    const missions5 = new Set<string>();
+    state5.players.forEach((p, idx) => {
+      const owned = getPlayerTerritories(state5, p.id);
+      expect(owned.length).toBe(idx >= 3 ? 9 : 8);
+      total5 += owned.length;
+      expect(owned.reduce((s, id) => s + state5.territories[id].armies, 0)).toBe(25);
+      expect(checkPlayerMission(state5, p)).toBeNull();
+      missions5.add(p.missionId);
+    });
+    expect(total5).toBe(42);
+    expect(missions5.size).toBe(5);
+
+    // 6 players: exact 7 territories each (42 / 6 = 7), 20 armies each, 6 unique missions
+    const state6 = createInitialGameState(sixPlayers, 'missions', () => 0.29);
+    expect(state6.players).toHaveLength(6);
+    let total6 = 0;
+    const missions6 = new Set<string>();
+    state6.players.forEach((p) => {
+      const owned = getPlayerTerritories(state6, p.id);
+      expect(owned.length).toBe(7);
+      total6 += owned.length;
+      expect(owned.reduce((s, id) => s + state6.territories[id].armies, 0)).toBe(20);
+      expect(checkPlayerMission(state6, p)).toBeNull();
+      missions6.add(p.missionId);
+    });
+    expect(total6).toBe(42);
+    expect(missions6.size).toBe(6);
+  });
 });

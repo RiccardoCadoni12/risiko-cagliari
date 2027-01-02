@@ -1,24 +1,80 @@
 // Pure Web Audio API sound effects synthesizer (zero external audio files, works offline on iOS & Android)
 
 const MUTE_STORAGE_KEY = 'risiko_cagliari_muted';
+const VOLUME_STORAGE_KEY = 'risiko_cagliari_volume';
 
 let audioCtx: AudioContext | null = null;
+let masterGainNode: GainNode | null = null;
 let noiseBuffer: AudioBuffer | null = null;
+
+export function getMasterVolume(): number {
+  try {
+    const raw = localStorage.getItem(VOLUME_STORAGE_KEY);
+    if (raw === null) return 0.85;
+    const parsed = Number.parseFloat(raw);
+    if (!Number.isFinite(parsed)) return 0.85;
+    return Math.max(0, Math.min(1, parsed));
+  } catch {
+    return 0.85;
+  }
+}
 
 export function isSoundMuted(): boolean {
   try {
-    return localStorage.getItem(MUTE_STORAGE_KEY) === '1';
+    return localStorage.getItem(MUTE_STORAGE_KEY) === '1' || getMasterVolume() <= 0.001;
   } catch {
     return false;
   }
 }
 
-export function setSoundMuted(muted: boolean): void {
+function syncActiveMasterGain(): void {
+  const effective = isSoundMuted() ? 0 : getMasterVolume();
+  if (masterGainNode && audioCtx && audioCtx.state !== 'closed') {
+    try {
+      masterGainNode.gain.setTargetAtTime(effective, audioCtx.currentTime, 0.015);
+    } catch {
+      masterGainNode.gain.value = effective;
+    }
+  }
+  if (activeCustomAudio) {
+    try {
+      activeCustomAudio.volume = effective;
+    } catch {
+      // ignore
+    }
+  }
+}
+
+export function setMasterVolume(volume: number): void {
+  const clamped = Math.max(0, Math.min(1, Number.isFinite(volume) ? volume : 0.85));
   try {
-    localStorage.setItem(MUTE_STORAGE_KEY, muted ? '1' : '0');
+    localStorage.setItem(VOLUME_STORAGE_KEY, clamped.toFixed(2));
+    localStorage.setItem(MUTE_STORAGE_KEY, clamped <= 0.001 ? '1' : '0');
   } catch {
     // ignore storage errors
   }
+  syncActiveMasterGain();
+}
+
+export function setSoundMuted(muted: boolean): void {
+  try {
+    localStorage.setItem(MUTE_STORAGE_KEY, muted ? '1' : '0');
+    if (!muted && getMasterVolume() <= 0.001) {
+      localStorage.setItem(VOLUME_STORAGE_KEY, '0.80');
+    }
+  } catch {
+    // ignore storage errors
+  }
+  syncActiveMasterGain();
+}
+
+function getMasterOutput(ctx: AudioContext): AudioNode {
+  if (!masterGainNode || masterGainNode.context !== ctx) {
+    masterGainNode = ctx.createGain();
+    masterGainNode.gain.value = isSoundMuted() ? 0 : getMasterVolume();
+    masterGainNode.connect(ctx.destination);
+  }
+  return masterGainNode;
 }
 
 function ensureAudioSessionPlayback(): void {
@@ -141,7 +197,7 @@ function triggerMetallicStrike(ctx: AudioContext, startAt: number, volume: numbe
 
   noise.connect(filter);
   filter.connect(noiseGain);
-  noiseGain.connect(ctx.destination);
+  noiseGain.connect(getMasterOutput(ctx));
   noise.start(startAt);
   noise.stop(startAt + 0.19);
 
@@ -161,7 +217,7 @@ function triggerMetallicStrike(ctx: AudioContext, startAt: number, volume: numbe
     g.gain.exponentialRampToValueAtTime(0.0001, startAt + 0.36 - idx * 0.035);
 
     osc.connect(g);
-    g.connect(ctx.destination);
+    g.connect(getMasterOutput(ctx));
     osc.start(startAt);
     osc.stop(startAt + 0.38);
   });
@@ -202,7 +258,7 @@ export function playDiceRattle(durationMs = 1100): void {
       g.gain.exponentialRampToValueAtTime(0.0001, t + 0.04);
 
       osc.connect(g);
-      g.connect(ctx.destination);
+      g.connect(getMasterOutput(ctx));
       osc.start(t);
       osc.stop(t + 0.045);
     }
@@ -230,7 +286,7 @@ export function playConquestFanfare(): void {
       g.gain.exponentialRampToValueAtTime(0.0001, t + 0.34);
 
       osc.connect(g);
-      g.connect(ctx.destination);
+      g.connect(getMasterOutput(ctx));
       osc.start(t);
       osc.stop(t + 0.36);
     });
@@ -256,7 +312,7 @@ export function playReinforcePop(): void {
     g.gain.exponentialRampToValueAtTime(0.0001, now + 0.14);
 
     osc.connect(g);
-    g.connect(ctx.destination);
+    g.connect(getMasterOutput(ctx));
     osc.start(now);
     osc.stop(now + 0.15);
   } catch {
@@ -282,7 +338,7 @@ export function playChatPing(): void {
       g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
 
       osc.connect(g);
-      g.connect(ctx.destination);
+      g.connect(getMasterOutput(ctx));
       osc.start(t);
       osc.stop(t + 0.18);
     });
@@ -312,7 +368,7 @@ export function playTrisFanfare(): void {
       g.gain.exponentialRampToValueAtTime(0.0001, t + 0.065);
 
       osc.connect(g);
-      g.connect(ctx.destination);
+      g.connect(getMasterOutput(ctx));
       osc.start(t);
       osc.stop(t + 0.07);
     });
@@ -330,7 +386,7 @@ export function playTrisFanfare(): void {
       g.gain.exponentialRampToValueAtTime(0.0001, t + (idx === fanfareNotes.length - 1 ? 0.55 : 0.3));
 
       osc.connect(g);
-      g.connect(ctx.destination);
+      g.connect(getMasterOutput(ctx));
       osc.start(t);
       osc.stop(t + 0.58);
     });
@@ -548,7 +604,7 @@ function playDecodedClip(ctx: AudioContext, clip: DecodedClip, onEnded?: () => v
   const gain = ctx.createGain();
   gain.gain.value = 1.0;
   src.connect(gain);
-  gain.connect(ctx.destination);
+  gain.connect(getMasterOutput(ctx));
   activeBufferSource = src;
   activeEasterGain = gain;
   src.onended = () => {
@@ -609,7 +665,7 @@ function playViaHtmlAudio(
   try {
     const audio = htmlAudioCache.get(clipUrl) ?? new Audio(clipUrl);
     audio.preload = 'auto';
-    audio.volume = 1.0;
+    audio.volume = isSoundMuted() ? 0 : getMasterVolume();
     try {
       audio.currentTime = 0;
     } catch {
@@ -652,7 +708,7 @@ export function playWaterfallRoar(): void {
     master.gain.linearRampToValueAtTime(0.82, now + 0.24);
     master.gain.setValueAtTime(0.76, now + dur - 0.85);
     master.gain.exponentialRampToValueAtTime(0.001, now + dur);
-    master.connect(ctx.destination);
+    master.connect(getMasterOutput(ctx));
     activeEasterGain = master;
 
     const buf = getLongNoiseBuffer(ctx);
@@ -716,7 +772,7 @@ export function playPrimoMoloChime(): void {
     const now = ctx.currentTime + 0.02;
     const master = ctx.createGain();
     master.gain.setValueAtTime(0.7, now);
-    master.connect(ctx.destination);
+    master.connect(getMasterOutput(ctx));
     activeEasterGain = master;
 
     // Warm Maj9 seaside electric-piano arpeggio (F4 - A4 - C5 - E5 - G5)
@@ -761,7 +817,7 @@ export function playSgribazBeatDrop(): void {
     const now = ctx.currentTime + 0.02;
     const master = ctx.createGain();
     master.gain.setValueAtTime(0.75, now);
-    master.connect(ctx.destination);
+    master.connect(getMasterOutput(ctx));
     activeEasterGain = master;
 
     // 140 BPM trap bar (16th note = 0.107s)
@@ -943,7 +999,7 @@ export function playKekkedduFallback(): void {
     g.gain.linearRampToValueAtTime(0.18, now + 0.02);
     g.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
     osc.connect(g);
-    g.connect(ctx.destination);
+    g.connect(getMasterOutput(ctx));
     osc.start(now);
     osc.stop(now + 0.22);
   });
@@ -957,7 +1013,7 @@ export function playSconvoltsStadiumChant(): void {
     const now = ctx.currentTime + 0.02;
     const master = ctx.createGain();
     master.gain.setValueAtTime(0.8, now);
-    master.connect(ctx.destination);
+    master.connect(getMasterOutput(ctx));
     activeEasterGain = master;
 
     // Classic Curva drum rhythm: BOOM - BOOM - CLAP! (x2)
@@ -1023,7 +1079,7 @@ export function playCoolCaddishRiff(): void {
     const now = ctx.currentTime + 0.02;
     const master = ctx.createGain();
     master.gain.setValueAtTime(0.7, now);
-    master.connect(ctx.destination);
+    master.connect(getMasterOutput(ctx));
     activeEasterGain = master;
 
     const notes = [
@@ -1071,7 +1127,7 @@ export function playSoniaFallback(): void {
       g.gain.linearRampToValueAtTime(0.24, now + t + 0.005);
       g.gain.exponentialRampToValueAtTime(0.0001, now + t + 0.36);
       osc.connect(g);
-      g.connect(ctx.destination);
+      g.connect(getMasterOutput(ctx));
       osc.start(now + t);
       osc.stop(now + t + 0.38);
     });

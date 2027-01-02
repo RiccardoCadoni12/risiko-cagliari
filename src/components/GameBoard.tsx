@@ -17,6 +17,7 @@ import {
   Swords,
   Trophy,
   Users,
+  Volume1,
   Volume2,
   VolumeX,
   WifiOff,
@@ -33,11 +34,13 @@ import {
 import { COLOR_BY_ID, type ChatMessage, type ClientGameView, type TrisEvent } from '../game/types';
 import type { RoomManager, SessionSnapshot } from '../net/p2pRoom';
 import {
+  getMasterVolume,
   isSoundMuted,
   playChatPing,
   playReinforcePop,
   playTrisFanfare,
   preloadAudioClips,
+  setMasterVolume,
   setSoundMuted,
   stopEasterEggAudio,
   unlockAudio,
@@ -89,6 +92,8 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
   } | null>(null);
   const [activeTris, setActiveTris] = useState<TrisEvent | null>(null);
   const [soundMuted, setMutedState] = useState<boolean>(() => isSoundMuted());
+  const [volumePct, setVolumePct] = useState<number>(() => Math.round(getMasterVolume() * 100));
+  const [volumeOpen, setVolumeOpen] = useState<boolean>(false);
   const [attackCooling, setAttackCooling] = useState(false);
 
   const [openModal, setOpenModal] = useState<
@@ -233,10 +238,35 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
     setMutedState((prev) => {
       const next = !prev;
       setSoundMuted(next);
-      if (next) stopEasterEggAudio();
+      if (next) {
+        stopEasterEggAudio();
+      } else {
+        setVolumePct(Math.round(getMasterVolume() * 100));
+      }
       return next;
     });
   };
+
+  const handleVolumeChange = (nextPct: number) => {
+    const clamped = Math.max(0, Math.min(100, Math.round(nextPct)));
+    unlockAudio();
+    setVolumePct(clamped);
+    setMasterVolume(clamped / 100);
+    const nowMuted = clamped === 0;
+    setMutedState(nowMuted);
+    if (nowMuted) {
+      stopEasterEggAudio();
+    }
+  };
+
+  useEffect(() => {
+    if (!volumeOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setVolumeOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [volumeOpen]);
 
   const triggerAttackCooldown = (ms: number) => {
     setAttackCooling(true);
@@ -853,7 +883,11 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
                 )}
               </div>
               <div className="turn-phase-line">
-                <span>Turno {game.turnNumber}</span>
+                <span>
+                  <span className="turn-word-full">Turno </span>
+                  <span className="turn-word-short">T</span>
+                  {game.turnNumber}
+                </span>
                 <span
                   className="match-timer-pill"
                   title="Durata della partita"
@@ -872,19 +906,58 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
           </div>
 
           <div className="topbar-actions">
+            {/* Inline Volume Slider Bar on PC / Wide Desktop (>= 1024px) */}
+            <div className="topbar-volume-inline" aria-label="Controllo volume">
+              <button
+                type="button"
+                className="vol-inline-mute-btn"
+                onClick={toggleSoundMute}
+                aria-label={soundMuted ? 'Attiva suoni' : 'Silenzia suoni'}
+                title={soundMuted ? 'Audio spento' : `Volume ${volumePct}%`}
+              >
+                {soundMuted || volumePct === 0 ? (
+                  <VolumeX size={16} aria-hidden="true" />
+                ) : volumePct < 50 ? (
+                  <Volume1 size={16} aria-hidden="true" />
+                ) : (
+                  <Volume2 size={16} aria-hidden="true" />
+                )}
+              </button>
+              <input
+                type="range"
+                className="volume-range-input"
+                min={0}
+                max={100}
+                step={5}
+                value={soundMuted ? 0 : volumePct}
+                onChange={(e) => handleVolumeChange(Number(e.target.value))}
+                aria-label="Volume audio"
+                style={{ '--vol-pct': `${soundMuted ? 0 : volumePct}%` } as React.CSSProperties}
+              />
+              <span className="vol-pct-label">{soundMuted ? '0%' : `${volumePct}%`}</span>
+            </div>
+
+            {/* Compact Volume Toggle Button on Smartphone & Tablet (< 1024px) */}
             <button
               type="button"
-              className="hud-labeled-btn hud-icon-only"
-              onClick={toggleSoundMute}
-              aria-label={soundMuted ? 'Attiva suoni' : 'Silenzia suoni'}
-              title={soundMuted ? 'Audio spento' : 'Audio attivo'}
+              className={`hud-labeled-btn hud-icon-only hud-volume-toggle ${volumeOpen ? 'is-chat-open' : ''}`}
+              onClick={() => {
+                unlockAudio();
+                setChatOpen(false);
+                setVolumeOpen((v) => !v);
+              }}
+              aria-expanded={volumeOpen}
+              aria-label={`Regola volume (${soundMuted ? 'muto' : `${volumePct}%`})`}
+              title={soundMuted ? 'Audio spento — tocca per regolare' : `Volume ${volumePct}%`}
             >
-              {soundMuted ? (
+              {soundMuted || volumePct === 0 ? (
                 <VolumeX size={16} aria-hidden="true" />
+              ) : volumePct < 50 ? (
+                <Volume1 size={16} aria-hidden="true" />
               ) : (
                 <Volume2 size={16} aria-hidden="true" />
               )}
-              <span>Audio</span>
+              <span>{soundMuted ? 'Muto' : `${volumePct}%`}</span>
             </button>
 
             <button
@@ -892,6 +965,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
               className={`hud-labeled-btn ${chatOpen ? 'is-chat-open' : ''}`}
               onClick={() => {
                 unlockAudio();
+                setVolumeOpen(false);
                 setChatOpen((v) => !v);
               }}
               aria-expanded={chatOpen}
@@ -905,7 +979,10 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
             <button
               type="button"
               className="hud-labeled-btn"
-              onClick={() => setOpenModal('mission')}
+              onClick={() => {
+                setVolumeOpen(false);
+                setOpenModal('mission');
+              }}
             >
               <Award size={16} aria-hidden="true" />
               <span>Obiettivo</span>
@@ -914,7 +991,10 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
             <button
               type="button"
               className={`hud-labeled-btn ${mustTradeCards ? 'pulse-alert' : ''}`}
-              onClick={() => setOpenModal('cards')}
+              onClick={() => {
+                setVolumeOpen(false);
+                setOpenModal('cards');
+              }}
             >
               <Sparkles size={16} aria-hidden="true" />
               <span>Carte</span>
@@ -924,7 +1004,10 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
             <button
               type="button"
               className="hud-labeled-btn"
-              onClick={() => setOpenModal('zones')}
+              onClick={() => {
+                setVolumeOpen(false);
+                setOpenModal('zones');
+              }}
             >
               <Layers size={16} aria-hidden="true" />
               <span>Zone</span>
@@ -933,7 +1016,10 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
             <button
               type="button"
               className="hud-labeled-btn"
-              onClick={() => setOpenModal('info')}
+              onClick={() => {
+                setVolumeOpen(false);
+                setOpenModal('info');
+              }}
             >
               <Users size={16} aria-hidden="true" />
               <span>Info</span>
@@ -941,8 +1027,64 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
           </div>
         </div>
 
+        {/* Slide-down Volume Control Bar (touch-friendly for Smartphone & Tablet) */}
+        {volumeOpen && (
+          <div className="volume-bar-panel" role="region" aria-label="Barra del volume">
+            <button
+              type="button"
+              className="vol-panel-mute-btn"
+              onClick={toggleSoundMute}
+              aria-label={soundMuted ? 'Riattiva audio' : 'Silenzia audio'}
+              title={soundMuted ? 'Riattiva audio' : 'Silenzia audio'}
+            >
+              {soundMuted || volumePct === 0 ? (
+                <VolumeX size={18} aria-hidden="true" />
+              ) : volumePct < 50 ? (
+                <Volume1 size={18} aria-hidden="true" />
+              ) : (
+                <Volume2 size={18} aria-hidden="true" />
+              )}
+            </button>
+            <input
+              type="range"
+              className="volume-range-input vol-panel-slider"
+              min={0}
+              max={100}
+              step={5}
+              value={soundMuted ? 0 : volumePct}
+              onChange={(e) => handleVolumeChange(Number(e.target.value))}
+              aria-label="Regola volume generale"
+              style={{ '--vol-pct': `${soundMuted ? 0 : volumePct}%` } as React.CSSProperties}
+            />
+            <span className="vol-pct-label">{soundMuted ? '0%' : `${volumePct}%`}</span>
+            <button
+              type="button"
+              className="vol-test-btn"
+              disabled={soundMuted || volumePct === 0}
+              onClick={() => {
+                unlockAudio();
+                playReinforcePop();
+              }}
+              aria-label="Prova volume audio"
+            >
+              Test
+            </button>
+            <button
+              type="button"
+              className="vol-close-btn"
+              onClick={() => setVolumeOpen(false)}
+              aria-label="Chiudi barra volume"
+            >
+              <X size={16} aria-hidden="true" />
+            </button>
+          </div>
+        )}
+
         {/* Always-visible compact Players / Territories / Armies bar */}
-        <div className="players-strip" aria-label="Stato giocatori">
+        <div
+          className={`players-strip ${game.players.length >= 5 ? 'has-many-players' : ''}`}
+          aria-label="Stato giocatori"
+        >
           {game.players.map((p, idx) => {
             const st = playerStats.get(p.id) ?? { territories: 0, armies: 0 };
             const col = COLOR_BY_ID[p.color];

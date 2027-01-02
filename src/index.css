@@ -460,9 +460,9 @@ input:focus-visible,
 
 .picker-row {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.42rem;
   font-size: 0.86rem;
   font-weight: 600;
 }
@@ -472,9 +472,16 @@ input:focus-visible,
   gap: 0.3rem;
 }
 
+.stepper-6 {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0.32rem;
+  width: 100%;
+}
+
 .step-btn {
   min-inline-size: 38px;
-  min-block-size: 38px;
+  min-block-size: 40px;
   border-radius: 9px;
   background: var(--limestone-warm);
   font-weight: 700;
@@ -613,7 +620,7 @@ input:focus-visible,
 
 .color-swatches {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.4rem;
 }
 
@@ -4597,6 +4604,283 @@ dialog.app-modal::backdrop {
 
   .tris-headline {
     font-size: 0.88rem;
+  }
+}
+
+/* ============================================================================
+   VOLUME SLIDER BAR (INLINE ON PC + SLIDE-DOWN BAR ON SMARTPHONE & TABLET)
+   ============================================================================ */
+
+.topbar-volume-inline {
+  display: none;
+  align-items: center;
+  gap: 0.36rem;
+  padding: 0.2rem 0.52rem 0.2rem 0.28rem;
+  border-radius: 10px;
+  background: var(--limestone-warm);
+  border: 1px solid var(--border-soft);
+  min-block-size: 42px;
+}
+
+.vol-inline-mute-btn {
+  display: grid;
+  place-items: center;
+  min-inline-size: 32px;
+  min-block-size: 32px;
+  border-radius: 8px;
+  color: var(--sea-deep);
+}
+
+.vol-inline-mute-btn:hover {
+  background: rgba(17, 45, 71, 0.08);
+}
+
+.volume-range-input {
+  -webkit-appearance: none;
+  appearance: none;
+  min-block-size: 0;
+  min-inline-size: 0;
+  padding: 0;
+  border: none;
+  width: 96px;
+  height: 8px;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    var(--cagliari-blue) 0%,
+    var(--cagliari-blue) var(--vol-pct, 85%),
+    #d5cab6 var(--vol-pct, 85%),
+    #d5cab6 100%
+  );
+  outline: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.volume-range-input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 2.5px solid var(--cagliari-blue);
+  box-shadow: 0 2px 6px rgba(17, 45, 71, 0.28);
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
+
+.volume-range-input::-webkit-slider-thumb:active {
+  transform: scale(1.14);
+}
+
+.volume-range-input::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 2.5px solid var(--cagliari-blue);
+  box-shadow: 0 2px 6px rgba(17, 45, 71, 0.28);
+  cursor: pointer;
+}
+
+.vol-pct-label {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: var(--sea-deep);
+  min-inline-size: 32px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.volume-bar-panel {
+  display: flex;
+  align-items: center;
+  gap: 0.48rem;
+  padding: 0.36rem max(0.55rem, env(safe-area-inset-right, 0px)) 0.38rem
+    max(0.55rem, env(safe-area-inset-left, 0px));
+  background: #fffcf4;
+  border-top: 1px solid var(--border-strong);
+  box-shadow: 0 6px 16px rgba(10, 26, 44, 0.14);
+}
+
+.vol-panel-mute-btn,
+.vol-close-btn {
+  display: grid;
+  place-items: center;
+  min-inline-size: 38px;
+  min-block-size: 38px;
+  border-radius: 10px;
+  background: var(--limestone-warm);
+  border: 1px solid var(--border-soft);
+  color: var(--sea-deep);
+  flex-shrink: 0;
+}
+
+.vol-panel-slider {
+  flex: 1;
+  width: auto;
+  height: 10px;
+}
+
+.vol-test-btn {
+  min-block-size: 36px;
+  padding: 0.2rem 0.62rem;
+  border-radius: 9px;
+  background: var(--cagliari-blue);
+  color: #ffffff;
+  font-size: 0.74rem;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.vol-test-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.turn-word-short {
+  display: none;
+}
+
+/* ============================================================================
+   SMARTPHONE, TABLET & PC MULTI-DEVICE ACCESSIBILITY + 6-PLAYER HUD POLISH
+   ============================================================================ */
+
+/* Smartphone touch targets & compact 5-6 player strip */
+@media (max-width: 520px) {
+  .turn-word-full {
+    display: none;
+  }
+
+  .turn-word-short {
+    display: inline;
+  }
+
+  .hud-labeled-btn {
+    min-inline-size: 37px;
+    min-block-size: 40px;
+  }
+
+  .players-strip.has-many-players {
+    gap: 0.14rem 0.2rem;
+    padding: 0.14rem 0.28rem;
+  }
+
+  .players-strip.has-many-players .player-pill {
+    min-block-size: 21px;
+    padding: 0.08rem 0.26rem;
+    font-size: 0.63rem;
+  }
+
+  .vol-panel-slider::-webkit-slider-thumb {
+    width: 22px;
+    height: 22px;
+  }
+
+  .vol-panel-slider::-moz-range-thumb {
+    width: 22px;
+    height: 22px;
+  }
+
+  /* Keep Easter egg photo banner clear of bottom-right zoom controls on phones */
+  .zone-easter-egg {
+    left: 0.42rem;
+    right: 3.45rem;
+    transform: none;
+    width: auto;
+    max-width: none;
+  }
+}
+
+/* Tablet layout (521px – 1023px): balanced 3x2 grid for 5-6 players & generous touch targets */
+@media (min-width: 521px) and (max-width: 1023px) {
+  .players-strip.has-many-players {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .hud-labeled-btn {
+    min-inline-size: 52px;
+    min-block-size: 44px;
+    padding: 0.22rem 0.45rem;
+    font-size: 0.66rem;
+  }
+
+  .dock-stack {
+    max-width: 720px;
+  }
+
+  .map-ctrl-btn {
+    min-inline-size: 44px;
+    min-block-size: 44px;
+  }
+}
+
+/* PC / Wide Desktop (>= 1024px): inline volume bar, spacious 1-row 6-player strip, crisp hover states */
+@media (min-width: 1024px) {
+  .topbar-volume-inline {
+    display: inline-flex;
+  }
+
+  .hud-volume-toggle {
+    display: none;
+  }
+
+  .volume-bar-panel {
+    display: none;
+  }
+
+  .game-topbar {
+    padding: 0.42rem 1rem;
+  }
+
+  .hud-labeled-btn {
+    min-inline-size: 56px;
+    min-block-size: 42px;
+    padding: 0.24rem 0.54rem;
+    font-size: 0.68rem;
+    transition: background-color 0.14s ease, border-color 0.14s ease, transform 0.1s ease;
+  }
+
+  .hud-labeled-btn:hover {
+    background: #ece3d2;
+    border-color: var(--border-strong);
+  }
+
+  .players-strip {
+    grid-template-columns: repeat(auto-fit, minmax(136px, 1fr));
+    padding: 0.26rem 1rem;
+    gap: 0.38rem;
+  }
+
+  .player-pill {
+    min-block-size: 32px;
+    padding: 0.2rem 0.52rem;
+    font-size: 0.76rem;
+  }
+
+  .player-pill:hover {
+    background: #ffffff;
+    border-color: rgba(17, 45, 71, 0.25);
+  }
+
+  .dock-stack {
+    max-width: 780px;
+  }
+
+  .lobby-card {
+    max-width: 540px;
+  }
+
+  .map-ctrl-btn {
+    min-inline-size: 42px;
+    min-block-size: 42px;
+  }
+
+  .map-ctrl-btn:hover {
+    background: #ffffff;
+    transform: translateY(-1px);
   }
 }
 

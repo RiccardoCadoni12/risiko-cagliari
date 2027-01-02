@@ -136,6 +136,24 @@ export const MISSIONS: MissionDef[] = [
     minTerritories: 24,
   },
   {
+    id: 'elimina_viola',
+    title: 'Caccia alle Armate Viola',
+    description:
+      'Elimina le armate Viola Fenicottero (oppure conquista 24 territori se sono tue o eliminate da altri).',
+    type: 'eliminate_color',
+    targetColor: 'viola',
+    minTerritories: 24,
+  },
+  {
+    id: 'elimina_nero',
+    title: 'Caccia alle Armate Nere',
+    description:
+      'Elimina le armate Nero Nuraghe (oppure conquista 24 territori se sono tue o eliminate da altri).',
+    type: 'eliminate_color',
+    targetColor: 'nero',
+    minTerritories: 24,
+  },
+  {
     id: 'domination',
     title: 'Dominio Totale',
     description: 'Conquista tutti i 42 territori da Capoterra a Villasimius.',
@@ -334,8 +352,17 @@ export function createInitialGameState(
     }
   });
 
-  // Classic Risiko starting armies (30 each for 4p, 35 for 3p, 40 for 2p)
-  const totalStartingArmies = players.length === 4 ? 30 : players.length === 3 ? 35 : 40;
+  // Classic Italian Risiko starting armies (40 for 2p, 35 for 3p, 30 for 4p, 25 for 5p, 20 for 6p)
+  const totalStartingArmies =
+    players.length >= 6
+      ? 20
+      : players.length === 5
+        ? 25
+        : players.length === 4
+          ? 30
+          : players.length === 3
+            ? 35
+            : 40;
   for (const player of players) {
     const owned = Object.entries(territories)
       .filter(([, st]) => st.ownerId === player.id)

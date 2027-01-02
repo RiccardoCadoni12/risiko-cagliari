@@ -7,6 +7,7 @@ import {
   sanitizeStateForPlayer,
 } from '../game/engine';
 import {
+  MAX_PLAYERS,
   PLAYER_COLORS,
   type ChatMessage,
   type ClientToHostMessage,
@@ -127,7 +128,14 @@ interface ClientConnEntry {
   lastSeen: number;
 }
 
-const BOT_NAMES = ['Bot Casteddu', 'Bot Poetto', 'Bot Bastione', 'Bot Sella'];
+const BOT_NAMES = [
+  'Bot Casteddu',
+  'Bot Poetto',
+  'Bot Bastione',
+  'Bot Sella',
+  'Bot Nuraghe',
+  'Bot Fenicottero',
+];
 
 export class RoomManager {
   private peer: Peer | null = null;
@@ -801,13 +809,13 @@ export class RoomManager {
         return;
       }
 
-      if (this.lobbyPlayers.length >= 4) {
+      if (this.lobbyPlayers.length >= MAX_PLAYERS) {
         // Replace a bot if present, otherwise full
         const botIdx = this.lobbyPlayers.findIndex((p) => p.isBot);
         if (botIdx >= 0) {
           this.lobbyPlayers.splice(botIdx, 1);
         } else {
-          this.sendError(conn, 'La stanza è già piena (massimo 4 giocatori).');
+          this.sendError(conn, `La stanza è già piena (massimo ${MAX_PLAYERS} giocatori).`);
           return;
         }
       }
@@ -832,6 +840,7 @@ export class RoomManager {
 
     if (msg.type === 'SET_COLOR') {
       if (this.gameState) return;
+      if (!PLAYER_COLORS.some((c) => c.id === msg.color)) return;
       const target = this.lobbyPlayers.find((p) => p.id === msg.playerId);
       if (!target) return;
       const occupant = this.lobbyPlayers.find((p) => p.color === msg.color && p.id !== msg.playerId);
@@ -1164,8 +1173,8 @@ export class RoomManager {
     this.nextChatId = 1;
     this.restoredFromReload = false;
 
-    const totalHumans = Math.max(1, Math.min(4, humanCount));
-    const totalBots = Math.max(0, Math.min(4 - totalHumans, botCount));
+    const totalHumans = Math.max(1, Math.min(MAX_PLAYERS, humanCount));
+    const totalBots = Math.max(0, Math.min(MAX_PLAYERS - totalHumans, botCount));
 
     const players: LobbyPlayer[] = [];
     for (let i = 0; i < totalHumans; i++) {
@@ -1205,7 +1214,7 @@ export class RoomManager {
 
   addBot(): void {
     if (this.kind === 'online-client' || this.gameState) return;
-    if (this.lobbyPlayers.length >= 4) return;
+    if (this.lobbyPlayers.length >= MAX_PLAYERS) return;
     const botIndex = this.lobbyPlayers.filter((p) => p.isBot).length;
     this.lobbyPlayers.push({
       id: `bot_${Date.now()}_${botIndex}`,
