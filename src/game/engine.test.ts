@@ -717,5 +717,49 @@ describe('Risiko Grande Cagliari Engine', () => {
     });
     expect(total6).toBe(42);
     expect(missions6.size).toBe(6);
+    // First player starts with 7 territories -> floor(7/3) = 2 base reinforcements
+    expect(state6.reinforcementsLeft).toBe(calculateReinforcements(state6, state6.players[0].id).total);
+  });
+
+  it('calculates Italian Risiko reinforcements as floor(territories / 3) with minimum 1 army', () => {
+    const state = createInitialGameState(SAMPLE_4_PLAYERS, 'domination', () => 0.42);
+    // Pick territories spread across different zones so no full continent bonus interferes
+    const spreadIds = [
+      'capoterra_centro',
+      'sestu_centro',
+      'quartucciu_centro',
+      'villasimius',
+      'quartu_centro',
+      'genneruxi',
+      'castello',
+      'marina',
+      'stampace',
+      'villanova',
+      'poetto_quartu',
+      'geremeas',
+    ];
+    const cases: Array<[number, number]> = [
+      [1, 1],
+      [2, 1],
+      [3, 1],
+      [5, 1],
+      [6, 2],
+      [7, 2],
+      [8, 2],
+      [9, 3],
+      [12, 4],
+    ];
+    for (const [terrCount, expectedBase] of cases) {
+      for (const tid of Object.keys(state.territories)) {
+        state.territories[tid].ownerId = 'p2';
+      }
+      for (let i = 0; i < terrCount; i++) {
+        state.territories[spreadIds[i]].ownerId = 'p1';
+      }
+      const res = calculateReinforcements(state, 'p1');
+      expect(res.base, `Expected ${expectedBase} base armies for ${terrCount} territories`).toBe(expectedBase);
+      expect(res.zoneBonuses).toHaveLength(0);
+      expect(res.total).toBe(expectedBase);
+    }
   });
 });

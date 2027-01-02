@@ -219,7 +219,8 @@ export function calculateReinforcements(state: Pick<GameState, 'territories'>, p
   total: number;
 } {
   const count = getPlayerTerritories(state, playerId).length;
-  const base = Math.max(3, Math.floor(count / 3));
+  // Italian RisiKo! territory reinforcements: 1 army per 3 territories (floored), minimum 1 army
+  const base = Math.max(1, Math.floor(count / 3));
   const controlled = getControlledZones(state, playerId);
   const zoneBonuses = controlled.map((zoneId) => {
     const z = ZONES.find((item) => item.id === zoneId)!;

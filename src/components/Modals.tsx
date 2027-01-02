@@ -990,9 +990,10 @@ export const RulesModal: React.FC<RulesModalProps> = ({ open, onClose }) => (
       <li>
         <CagliariShieldIcon size={18} />
         <div>
-          <strong>1. Rinforzi:</strong> All’inizio del turno ricevi nuove armate (minimo 3, oppure 1
-          ogni 3 quartieri + bonus Zone intere + eventuali Tris di Carte). Tocca i tuoi quartieri
-          con il segno <strong>+</strong> sulla mappa per schierarle.
+          <strong>1. Rinforzi:</strong> All’inizio del turno ricevi <strong>1 armata ogni 3 quartieri</strong>{' '}
+          (minimo 1, es. 6–8 quartieri = 2 armate, 9–11 = 3 armate) + bonus Zone intere + eventuali
+          Tris di Carte. Tocca i tuoi quartieri con il segno <strong>+</strong> sulla mappa per
+          schierarle.
         </div>
       </li>
       <li>
