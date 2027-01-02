@@ -38,11 +38,17 @@ import {
   playChatPing,
   playReinforcePop,
   setSoundMuted,
+  stopEasterEggAudio,
   unlockAudio,
 } from '../utils/soundFx';
 import { CagliariMap } from './CagliariMap';
 import { ChatDrawer } from './ChatDrawer';
 import { CombatBanner } from './CombatBanner';
+import {
+  ZoneEasterEggBanner,
+  getZoneEasterEggKind,
+  type ZoneEasterEggEvent,
+} from './ZoneEasterEgg';
 import {
   CardsModal,
   MissionModal,
@@ -89,6 +95,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
     chatMessages.length > 0 ? chatMessages[chatMessages.length - 1].id : 0,
   );
   const [showCombatToast, setShowCombatToast] = useState(false);
+  const [activeEasterEgg, setActiveEasterEgg] = useState<ZoneEasterEggEvent | null>(null);
   const [settledCombatId, setSettledCombatId] = useState<number | null>(() =>
     snapshot.restoredFromReload ? (game.lastCombat?.id ?? null) : null,
   );
@@ -122,6 +129,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
     snapshot.restoredFromReload ? (game.lastCombat?.id ?? null) : null,
   );
   const attackCooldownTimer = useRef<number | null>(null);
+  const sgribazTrackCounter = useRef<number>(0);
 
   // Synchronous (0-frame flicker) check: while a new combat's dice are still tumbling,
   // hold the map, player totals, conquest dock, and victory modal at pre-combat values!
@@ -144,6 +152,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
       if (attackCooldownTimer.current !== null) {
         window.clearTimeout(attackCooldownTimer.current);
       }
+      stopEasterEggAudio();
     };
   }, []);
 
@@ -152,6 +161,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
     setMutedState((prev) => {
       const next = !prev;
       setSoundMuted(next);
+      if (next) stopEasterEggAudio();
       return next;
     });
   };
@@ -174,6 +184,8 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
       announcedVictoryGameId.current = null;
       seenReinforceId.current = null;
       seenCombatId.current = null;
+      setActiveEasterEgg(null);
+      stopEasterEggAudio();
       setSettledCombatId(null);
       setCardToast(null);
       setReinforceToast(null);
@@ -335,6 +347,18 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
     if (!ev || ev.id === seenCombatId.current) return;
     seenCombatId.current = ev.id;
     setShowCombatToast(true);
+
+    const eggKind = getZoneEasterEggKind(ev.toId);
+    if (eggKind) {
+      const nextTrack = eggKind === 'sgribaz' ? sgribazTrackCounter.current++ : 0;
+      setActiveEasterEgg({
+        id: `${ev.id}-${eggKind}`,
+        kind: eggKind,
+        territoryId: ev.toId,
+        trackIndex: nextTrack,
+      });
+    }
+
     const hideTimer = window.setTimeout(() => setShowCombatToast(false), 12_000);
     // Safety fallback so map numbers can never remain frozen if banner was unmounted/hidden
     const maxRollMs = ev.blitzRolls && ev.blitzRolls > 1 ? 2100 : 1700;
@@ -346,6 +370,17 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
       window.clearTimeout(settleFallback);
     };
   }, [game.lastCombat?.id]);
+
+  // Auto-hide zone Easter egg banner (longer for YouTube music/clip cards)
+  useEffect(() => {
+    if (!activeEasterEgg) return;
+    const durationMs =
+      activeEasterEgg.kind === 'sgribaz' || activeEasterEgg.kind === 'checcheddu' ? 16_000 : 6_500;
+    const t = window.setTimeout(() => {
+      setActiveEasterEgg((cur) => (cur?.id === activeEasterEgg.id ? null : cur));
+    }, durationMs);
+    return () => window.clearTimeout(t);
+  }, [activeEasterEgg?.id]);
 
   // Synchronized visual game view: holds pre-combat army numbers & territory ownership
   // until the EXACT millisecond the dice finish rolling!
@@ -978,6 +1013,14 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
           selectableIds={selectableIds}
           onSelectTerritory={handleSelectTerritory}
         />
+
+        {/* CAGLIARI ZONE ATTACK EASTER EGGS (Primo Molo · Checcheddu · Sgribaz · Pirri Cascata) */}
+        {activeEasterEgg && (
+          <ZoneEasterEggBanner
+            event={activeEasterEgg}
+            onClose={() => setActiveEasterEgg(null)}
+          />
+        )}
       </main>
 
       {/* BOTTOM CONTEXTUAL ACTION DOCK */}
@@ -1436,6 +1479,19 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
         isHost={isHost}
         myPlayerId={snapshot.myPlayerId}
         onToggleBotTakeover={(pid) => manager.togglePlayerBotTakeover(pid)}
+        onPreviewEasterEgg={(territoryId) => {
+          unlockAudio();
+          const kind = getZoneEasterEggKind(territoryId);
+          if (!kind) return;
+          setOpenModal('none');
+          const nextTrack = kind === 'sgribaz' ? sgribazTrackCounter.current++ : 0;
+          setActiveEasterEgg({
+            id: `preview-${Date.now()}-${kind}`,
+            kind,
+            territoryId,
+            trackIndex: nextTrack,
+          });
+        }}
         onLeave={() => {
           setOpenModal('none');
           manager.leaveRoom();

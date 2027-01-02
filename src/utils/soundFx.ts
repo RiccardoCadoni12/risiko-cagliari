@@ -239,3 +239,391 @@ export function playChatPing(): void {
     // ignore
   }
 }
+
+// =====================================================================
+// CAGLIARI ZONE EASTER EGG AUDIO FX (Waterfall, Primo Molo, Checcheddu, Sgribaz)
+// =====================================================================
+
+let activeEasterGain: GainNode | null = null;
+let activeCustomAudio: HTMLAudioElement | null = null;
+let longNoiseBuffer: AudioBuffer | null = null;
+
+function getLongNoiseBuffer(ctx: AudioContext): AudioBuffer {
+  if (longNoiseBuffer && longNoiseBuffer.sampleRate === ctx.sampleRate) {
+    return longNoiseBuffer;
+  }
+  const durationSec = 4.2;
+  const length = Math.floor(ctx.sampleRate * durationSec);
+  const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  // Pink-ish noise via Paul Kellet's 7-pole approximation for rich natural water sound
+  let b0 = 0;
+  let b1 = 0;
+  let b2 = 0;
+  let b3 = 0;
+  let b4 = 0;
+  let b5 = 0;
+  let b6 = 0;
+  for (let i = 0; i < length; i++) {
+    const white = Math.random() * 2 - 1;
+    b0 = 0.99886 * b0 + white * 0.0555179;
+    b1 = 0.99332 * b1 + white * 0.0750759;
+    b2 = 0.96900 * b2 + white * 0.1538520;
+    b3 = 0.86650 * b3 + white * 0.3104856;
+    b4 = 0.55000 * b4 + white * 0.5329522;
+    b5 = -0.7616 * b5 - white * 0.0168980;
+    data[i] = Math.max(-1, Math.min(1, (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.11));
+    b6 = white * 0.115926;
+  }
+  longNoiseBuffer = buffer;
+  return buffer;
+}
+
+/** Stop any currently playing zone Easter egg audio or speech synthesis */
+export function stopEasterEggAudio(): void {
+  if (activeCustomAudio) {
+    try {
+      activeCustomAudio.pause();
+      activeCustomAudio.currentTime = 0;
+    } catch {
+      // ignore
+    }
+    activeCustomAudio = null;
+  }
+  if (activeEasterGain && audioCtx) {
+    try {
+      activeEasterGain.gain.cancelScheduledValues(audioCtx.currentTime);
+      activeEasterGain.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.04);
+    } catch {
+      // ignore
+    }
+    activeEasterGain = null;
+  }
+  if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+    try {
+      window.speechSynthesis.cancel();
+    } catch {
+      // ignore
+    }
+  }
+}
+
+/** Try playing an optional local MP3 clip (e.g. ./media/checcheddu.mp3); if missing, invoke fallback */
+export function playOptionalClipOrFallback(clipUrl: string, onFallback: () => void): void {
+  if (typeof window === 'undefined' || isSoundMuted()) return;
+  stopEasterEggAudio();
+  try {
+    const audio = new Audio(clipUrl);
+    audio.volume = 0.9;
+    activeCustomAudio = audio;
+    let fellBack = false;
+    const triggerFallback = () => {
+      if (fellBack) return;
+      fellBack = true;
+      if (activeCustomAudio === audio) activeCustomAudio = null;
+      onFallback();
+    };
+    audio.addEventListener('error', triggerFallback, { once: true });
+    const playPromise = audio.play();
+    if (playPromise && typeof playPromise.catch === 'function') {
+      playPromise.catch(triggerFallback);
+    }
+  } catch {
+    onFallback();
+  }
+}
+
+/** Realistic layered waterfall roar for Pirri attacks (3.8s rushing cascade + mist spray) */
+export function playWaterfallRoar(): void {
+  const ctx = getContext();
+  if (!ctx) return;
+  stopEasterEggAudio();
+  try {
+    const now = ctx.currentTime + 0.02;
+    const dur = 3.8;
+    const master = ctx.createGain();
+    master.gain.setValueAtTime(0.001, now);
+    master.gain.linearRampToValueAtTime(0.72, now + 0.28);
+    master.gain.setValueAtTime(0.68, now + dur - 0.85);
+    master.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    master.connect(ctx.destination);
+    activeEasterGain = master;
+
+    const buf = getLongNoiseBuffer(ctx);
+
+    // Layer 1: Deep rumbling cascade base (lowpass 320Hz)
+    const bassSrc = ctx.createBufferSource();
+    bassSrc.buffer = buf;
+    const bassFilter = ctx.createBiquadFilter();
+    bassFilter.type = 'lowpass';
+    bassFilter.frequency.setValueAtTime(280, now);
+    bassFilter.frequency.linearRampToValueAtTime(380, now + 1.2);
+    bassFilter.frequency.linearRampToValueAtTime(240, now + dur);
+    const bassGain = ctx.createGain();
+    bassGain.gain.value = 0.78;
+    bassSrc.connect(bassFilter);
+    bassFilter.connect(bassGain);
+    bassGain.connect(master);
+    bassSrc.start(now, 0, dur + 0.1);
+
+    // Layer 2: Mid rushing torrent (bandpass 950Hz with gentle LFO surge)
+    const midSrc = ctx.createBufferSource();
+    midSrc.buffer = buf;
+    const midFilter = ctx.createBiquadFilter();
+    midFilter.type = 'bandpass';
+    midFilter.frequency.setValueAtTime(980, now);
+    midFilter.Q.setValueAtTime(0.85, now);
+    const lfo = ctx.createOscillator();
+    lfo.frequency.setValueAtTime(1.8, now);
+    const lfoGain = ctx.createGain();
+    lfoGain.gain.setValueAtTime(240, now);
+    lfo.connect(lfoGain);
+    lfoGain.connect(midFilter.frequency);
+    const midGain = ctx.createGain();
+    midGain.gain.value = 0.55;
+    midSrc.connect(midFilter);
+    midFilter.connect(midGain);
+    midGain.connect(master);
+    lfo.start(now);
+    midSrc.start(now, 0.2, dur + 0.1);
+    lfo.stop(now + dur + 0.1);
+
+    // Layer 3: Sparkling white-water mist & splash (highpass 2800Hz)
+    const spraySrc = ctx.createBufferSource();
+    spraySrc.buffer = buf;
+    const sprayFilter = ctx.createBiquadFilter();
+    sprayFilter.type = 'highpass';
+    sprayFilter.frequency.setValueAtTime(2800, now);
+    const sprayGain = ctx.createGain();
+    sprayGain.gain.value = 0.22;
+    spraySrc.connect(sprayFilter);
+    sprayFilter.connect(sprayGain);
+    sprayGain.connect(master);
+    spraySrc.start(now, 0.4, dur + 0.1);
+  } catch {
+    // ignore
+  }
+}
+
+/** Coastal sunset lounge chord + glass clink for Primo Molo (Villasimius) */
+export function playPrimoMoloChime(): void {
+  const ctx = getContext();
+  if (!ctx) return;
+  stopEasterEggAudio();
+  try {
+    const now = ctx.currentTime + 0.02;
+    const master = ctx.createGain();
+    master.gain.setValueAtTime(0.55, now);
+    master.connect(ctx.destination);
+    activeEasterGain = master;
+
+    // Warm Maj9 seaside electric-piano arpeggio (F4 - A4 - C5 - E5 - G5)
+    const chord = [349.23, 440.0, 523.25, 659.25, 783.99];
+    chord.forEach((freq, idx) => {
+      const t = now + idx * 0.095;
+      const osc = ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, t);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.16, t + 0.025);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 1.15);
+      osc.connect(g);
+      g.connect(master);
+      osc.start(t);
+      osc.stop(t + 1.2);
+    });
+
+    // Subtle cocktail glass clink at t + 0.55s
+    [2480, 3720].forEach((freq, idx) => {
+      const t = now + 0.55;
+      const osc = ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, t);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(idx === 0 ? 0.14 : 0.08, t + 0.006);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.42);
+      osc.connect(g);
+      g.connect(master);
+      osc.start(t);
+      osc.stop(t + 0.45);
+    });
+  } catch {
+    // ignore
+  }
+}
+
+/** Punchy trap 808 + hi-hat beat drop (Genneruxi — Sgribaz vibe) */
+export function playSgribazBeatDrop(): void {
+  const ctx = getContext();
+  if (!ctx) return;
+  stopEasterEggAudio();
+  try {
+    const now = ctx.currentTime + 0.02;
+    const master = ctx.createGain();
+    master.gain.setValueAtTime(0.65, now);
+    master.connect(ctx.destination);
+    activeEasterGain = master;
+
+    // 140 BPM trap bar (16th note = 0.107s)
+    const step = 0.107;
+    const kickSteps = [0, 3, 6, 10, 14, 16, 19, 22];
+    const snareSteps = [4, 12, 20];
+    const bassNotes = [
+      { s: 0, f: 55.0 }, // A1
+      { s: 6, f: 65.41 }, // C2
+      { s: 10, f: 49.0 }, // G1
+      { s: 16, f: 55.0 }, // A1
+    ];
+
+    // Deep 808 sub bass slides
+    bassNotes.forEach(({ s, f }) => {
+      const t = now + s * step;
+      const osc = ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(f * 1.4, t);
+      osc.frequency.exponentialRampToValueAtTime(f, t + 0.06);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.45, t + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.48);
+      osc.connect(g);
+      g.connect(master);
+      osc.start(t);
+      osc.stop(t + 0.5);
+    });
+
+    // Punchy kicks
+    kickSteps.forEach((s) => {
+      const t = now + s * step;
+      const osc = ctx.createOscillator();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(140, t);
+      osc.frequency.exponentialRampToValueAtTime(42, t + 0.09);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.38, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+      osc.connect(g);
+      g.connect(master);
+      osc.start(t);
+      osc.stop(t + 0.13);
+    });
+
+    // Crisp claps/snares + rapid trap hi-hat rolls
+    const nBuf = getNoiseBuffer(ctx);
+    snareSteps.forEach((s) => {
+      const t = now + s * step;
+      const src = ctx.createBufferSource();
+      src.buffer = nBuf;
+      const f = ctx.createBiquadFilter();
+      f.type = 'bandpass';
+      f.frequency.setValueAtTime(1900, t);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.28, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.11);
+      src.connect(f);
+      f.connect(g);
+      g.connect(master);
+      src.start(t, 0, 0.12);
+    });
+
+    for (let i = 0; i < 24; i++) {
+      const t = now + i * step;
+      const isRoll = i === 13 || i === 14 || i === 15;
+      const hits = isRoll ? 2 : 1;
+      for (let h = 0; h < hits; h++) {
+        const ht = t + h * (step / 2);
+        const src = ctx.createBufferSource();
+        src.buffer = nBuf;
+        const f = ctx.createBiquadFilter();
+        f.type = 'highpass';
+        f.frequency.setValueAtTime(7500, ht);
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(isRoll ? 0.12 : 0.08, ht);
+        g.gain.exponentialRampToValueAtTime(0.001, ht + 0.032);
+        src.connect(f);
+        f.connect(g);
+        g.connect(master);
+        src.start(ht, 0, 0.04);
+      }
+    }
+
+    // Dark melodic synth pluck motif (A4 - C5 - B4 - G4)
+    const melody = [
+      { s: 0, f: 440 },
+      { s: 4, f: 523.25 },
+      { s: 8, f: 493.88 },
+      { s: 12, f: 392.0 },
+      { s: 16, f: 440 },
+      { s: 20, f: 523.25 },
+    ];
+    melody.forEach(({ s, f }) => {
+      const t = now + s * step;
+      const osc = ctx.createOscillator();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(f, t);
+      const filt = ctx.createBiquadFilter();
+      filt.type = 'lowpass';
+      filt.frequency.setValueAtTime(1400, t);
+      filt.frequency.exponentialRampToValueAtTime(420, t + 0.25);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.11, t + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
+      osc.connect(filt);
+      filt.connect(g);
+      g.connect(master);
+      osc.start(t);
+      osc.stop(t + 0.32);
+    });
+  } catch {
+    // ignore
+  }
+}
+
+/** Speak "Oh calloni!" in energetic Italian via Web Speech API (Sant'Elia — Checcheddu) */
+export function speakChecchedduCalloni(): void {
+  if (typeof window === 'undefined' || isSoundMuted()) return;
+  stopEasterEggAudio();
+  // Short attention horn sting before voice
+  const ctx = getContext();
+  if (ctx) {
+    try {
+      const now = ctx.currentTime + 0.01;
+      const osc = ctx.createOscillator();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(280, now);
+      osc.frequency.linearRampToValueAtTime(440, now + 0.14);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.14, now + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+      osc.connect(g);
+      g.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.2);
+    } catch {
+      // ignore
+    }
+  }
+
+  if ('speechSynthesis' in window) {
+    try {
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance('Oh calloni!');
+      utter.lang = 'it-IT';
+      utter.rate = 1.08;
+      utter.pitch = 0.85;
+      utter.volume = 1.0;
+      const voices = window.speechSynthesis.getVoices();
+      const itVoice =
+        voices.find((v) => v.lang.toLowerCase().startsWith('it') && /male|luca|diego|cosimo/i.test(v.name)) ||
+        voices.find((v) => v.lang.toLowerCase().startsWith('it'));
+      if (itVoice) utter.voice = itVoice;
+      window.speechSynthesis.speak(utter);
+    } catch {
+      // ignore speech synthesis restrictions
+    }
+  }
+}

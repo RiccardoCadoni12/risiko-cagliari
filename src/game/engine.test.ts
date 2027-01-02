@@ -608,4 +608,14 @@ describe('Risiko Grande Cagliari Engine', () => {
     const sanitizedAfter = sanitizeStateForPlayer(res.state, other.id);
     expect(sanitizedAfter.endedAt).toBe(res.state.endedAt);
   });
+
+  it('maps Villasimius, Sant Elia, Genneruxi, and Pirri attacks to their Cagliari Easter eggs', async () => {
+    const { getZoneEasterEggKind } = await import('../components/ZoneEasterEgg');
+    expect(getZoneEasterEggKind('villasimius')).toBe('primo_molo');
+    expect(getZoneEasterEggKind('sant_elia_poetto')).toBe('checcheddu');
+    expect(getZoneEasterEggKind('genneruxi')).toBe('sgribaz');
+    expect(getZoneEasterEggKind('pirri_centro')).toBe('pirri_cascata');
+    expect(getZoneEasterEggKind('barracca_monreale')).toBe('pirri_cascata');
+    expect(getZoneEasterEggKind('castello')).toBeNull();
+  });
 });

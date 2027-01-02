@@ -704,6 +704,7 @@ interface LogAndPlayersModalProps {
   isHost: boolean;
   myPlayerId: string;
   onToggleBotTakeover?: (playerId: string) => void;
+  onPreviewEasterEgg?: (territoryId: string) => void;
   onLeave: () => void;
 }
 
@@ -717,6 +718,7 @@ export const RoomInfoModal: React.FC<LogAndPlayersModalProps> = ({
   isHost,
   myPlayerId,
   onToggleBotTakeover,
+  onPreviewEasterEgg,
   onLeave,
 }) => {
   const [copied, setCopied] = useState(false);
@@ -842,6 +844,44 @@ export const RoomInfoModal: React.FC<LogAndPlayersModalProps> = ({
           Se un amico si disconnette durante la partita, tocca <strong>Bot</strong> accanto al suo
           nome per non bloccare il turno. Appena si riconnette, riprenderà subito il controllo!
         </p>
+      )}
+
+      {onPreviewEasterEgg && (
+        <>
+          <h2 className="section-mini-title">
+            <Sparkles size={16} aria-hidden="true" /> Effetti Speciali Attacco Zone
+          </h2>
+          <div className="egg-preview-grid">
+            <button
+              type="button"
+              className="egg-preview-btn"
+              onClick={() => onPreviewEasterEgg('villasimius')}
+            >
+              🍹 Villasimius (Primo Molo)
+            </button>
+            <button
+              type="button"
+              className="egg-preview-btn"
+              onClick={() => onPreviewEasterEgg('sant_elia_poetto')}
+            >
+              📣 Sant&apos;Elia (Checcheddu)
+            </button>
+            <button
+              type="button"
+              className="egg-preview-btn"
+              onClick={() => onPreviewEasterEgg('genneruxi')}
+            >
+              🎵 Genneruxi (Sgribaz)
+            </button>
+            <button
+              type="button"
+              className="egg-preview-btn"
+              onClick={() => onPreviewEasterEgg('pirri_centro')}
+            >
+              🌊 Pirri (Cascata)
+            </button>
+          </div>
+        </>
       )}
 
       <h2 className="section-mini-title">
