@@ -1499,8 +1499,26 @@ input:focus-visible,
 /* ===========================
    ANIMATED COMBAT BANNER & 3D PIP DICE
 =========================== */
-.combat-banner {
+.combat-drag-wrap {
   width: min(100%, 400px);
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+  will-change: transform;
+}
+
+.combat-drag-wrap.is-dragging {
+  cursor: grabbing;
+}
+
+.combat-drag-wrap.is-dragging .combat-banner {
+  box-shadow: 0 20px 44px rgba(4, 14, 28, 0.56);
+  border-color: var(--gold);
+}
+
+.combat-banner {
+  width: 100%;
   background: rgba(248, 243, 234, 0.84);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
@@ -1525,6 +1543,22 @@ input:focus-visible,
   align-items: center;
   justify-content: space-between;
   gap: 0.4rem;
+}
+
+.combat-drag-grip {
+  opacity: 0.55;
+  flex-shrink: 0;
+}
+
+.combat-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  flex-shrink: 0;
+}
+
+.combat-header-actions button {
+  cursor: pointer;
 }
 
 .combat-status-title {

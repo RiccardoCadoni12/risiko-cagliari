@@ -1,8 +1,42 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Flag, Swords, X } from 'lucide-react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Flag, GripHorizontal, RotateCcw, Swords, X } from 'lucide-react';
 import { TERRITORY_BY_ID } from '../data/cagliariMap';
 import { COLOR_BY_ID, type CombatEvent } from '../game/types';
 import { playConquestFanfare, playDiceRattle, playSwordClash } from '../utils/soundFx';
+
+const COMBAT_POS_STORAGE_KEY = 'risiko_cagliari_combat_pos_v1';
+
+interface DragOffset {
+  x: number;
+  y: number;
+}
+
+function loadSavedCombatOffset(): DragOffset {
+  try {
+    const raw = window.localStorage.getItem(COMBAT_POS_STORAGE_KEY);
+    if (!raw) return { x: 0, y: 0 };
+    const parsed = JSON.parse(raw) as Partial<DragOffset>;
+    if (
+      typeof parsed.x === 'number' &&
+      Number.isFinite(parsed.x) &&
+      typeof parsed.y === 'number' &&
+      Number.isFinite(parsed.y)
+    ) {
+      return { x: parsed.x, y: parsed.y };
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return { x: 0, y: 0 };
+}
+
+function saveCombatOffset(pos: DragOffset): void {
+  try {
+    window.localStorage.setItem(COMBAT_POS_STORAGE_KEY, JSON.stringify(pos));
+  } catch {
+    // ignore storage errors
+  }
+}
 
 interface CombatBannerProps {
   combat: CombatEvent;
@@ -71,12 +105,125 @@ export const CombatBanner: React.FC<CombatBannerProps> = ({
   const [isRolling, setIsRolling] = useState(true);
   const [animAttDice, setAnimAttDice] = useState<number[]>(combat.attackerDice);
   const [animDefDice, setAnimDefDice] = useState<number[]>(combat.defenderDice);
+  const [offset, setOffset] = useState<DragOffset>(() => loadSavedCombatOffset());
+  const [isDragging, setIsDragging] = useState(false);
+
+  const wrapRef = useRef<HTMLDivElement | null>(null);
+  const offsetRef = useRef<DragOffset>(offset);
+  offsetRef.current = offset;
+  const dragRef = useRef<{
+    pointerId: number | null;
+    startClientX: number;
+    startClientY: number;
+    startOffsetX: number;
+    startOffsetY: number;
+  }>({
+    pointerId: null,
+    startClientX: 0,
+    startClientY: 0,
+    startOffsetX: 0,
+    startOffsetY: 0,
+  });
 
   const latestCombatRef = useRef(combat);
   latestCombatRef.current = combat;
   const onSettledRef = useRef(onSettled);
   onSettledRef.current = onSettled;
   const lastStartedIdRef = useRef<number | null>(null);
+
+  // Clamp offset strictly inside the visible .map-area container so the box can never go off-screen
+  const clampToMapBounds = useCallback((target: DragOffset): DragOffset => {
+    const wrap = wrapRef.current;
+    const boundsEl = wrap?.closest('.map-area') as HTMLElement | null;
+    if (!wrap || !boundsEl) return target;
+
+    const wrapRect = wrap.getBoundingClientRect();
+    const boundsRect = boundsEl.getBoundingClientRect();
+    const cur = offsetRef.current;
+    const naturalLeft = wrapRect.left - cur.x;
+    const naturalTop = wrapRect.top - cur.y;
+    const pad = 6;
+
+    const minX = boundsRect.left + pad - naturalLeft;
+    const maxX = boundsRect.right - pad - wrapRect.width - naturalLeft;
+    const minY = boundsRect.top + pad - naturalTop;
+    const maxY = boundsRect.bottom - pad - wrapRect.height - naturalTop;
+
+    const clampedX = minX <= maxX ? Math.max(minX, Math.min(maxX, target.x)) : 0;
+    const clampedY = minY <= maxY ? Math.max(minY, Math.min(maxY, target.y)) : 0;
+    return { x: Math.round(clampedX), y: Math.round(clampedY) };
+  }, []);
+
+  // Re-clamp on mount and whenever viewport resizes (e.g., phone rotation or desktop resize)
+  useEffect(() => {
+    const syncBounds = () => {
+      setOffset((prev) => {
+        const clamped = clampToMapBounds(prev);
+        if (clamped.x === prev.x && clamped.y === prev.y) return prev;
+        saveCombatOffset(clamped);
+        return clamped;
+      });
+    };
+    const raf = window.requestAnimationFrame(syncBounds);
+    window.addEventListener('resize', syncBounds);
+    return () => {
+      window.cancelAnimationFrame(raf);
+      window.removeEventListener('resize', syncBounds);
+    };
+  }, [clampToMapBounds]);
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    if ((e.target as HTMLElement).closest('button')) return;
+    e.stopPropagation();
+    dragRef.current = {
+      pointerId: e.pointerId,
+      startClientX: e.clientX,
+      startClientY: e.clientY,
+      startOffsetX: offsetRef.current.x,
+      startOffsetY: offsetRef.current.y,
+    };
+    setIsDragging(true);
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // ignore if capture is unsupported
+    }
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (dragRef.current.pointerId !== e.pointerId) return;
+    e.stopPropagation();
+    const dx = e.clientX - dragRef.current.startClientX;
+    const dy = e.clientY - dragRef.current.startClientY;
+    const next = clampToMapBounds({
+      x: dragRef.current.startOffsetX + dx,
+      y: dragRef.current.startOffsetY + dy,
+    });
+    setOffset(next);
+  };
+
+  const handlePointerEnd = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (dragRef.current.pointerId !== e.pointerId) return;
+    e.stopPropagation();
+    dragRef.current.pointerId = null;
+    setIsDragging(false);
+    saveCombatOffset(offsetRef.current);
+    try {
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleResetPosition = (e: React.MouseEvent<HTMLButtonElement>) => {
+    e.stopPropagation();
+    const zero = { x: 0, y: 0 };
+    setOffset(zero);
+    saveCombatOffset(zero);
+  };
 
   useEffect(() => {
     const snap = latestCombatRef.current;
@@ -143,41 +290,66 @@ export const CombatBanner: React.FC<CombatBannerProps> = ({
 
   const attTotalLoss = combat.totalAttackerLosses ?? combat.attackerLosses;
   const defTotalLoss = combat.totalDefenderLosses ?? combat.defenderLosses;
+  const isMoved = Math.abs(offset.x) > 4 || Math.abs(offset.y) > 4;
 
   return (
     <div
-      className={`combat-banner ${isRolling ? 'is-rolling' : 'is-settled'} ${
-        !isRolling && combat.conquered ? 'is-conquest' : ''
-      }`}
-      role="status"
-      aria-live="assertive"
+      ref={wrapRef}
+      className={`combat-drag-wrap ${isDragging ? 'is-dragging' : ''}`}
+      style={{ transform: `translate3d(${offset.x}px, ${offset.y}px, 0)` }}
+      onPointerDown={handlePointerDown}
+      onPointerMove={handlePointerMove}
+      onPointerUp={handlePointerEnd}
+      onPointerCancel={handlePointerEnd}
+      onWheel={(e) => e.stopPropagation()}
     >
-      {/* Top header with sword status + close button */}
-      <div className="combat-banner-header">
-        <span className="combat-status-title">
-          <Swords
-            size={15}
-            className={`combat-sword-ico ${isRolling ? 'is-clashing' : ''}`}
-            aria-hidden="true"
-          />
-          {isRolling
-            ? isBlitz
-              ? `Assalto Blitz in corso (${combat.blitzRolls} lanci)...`
-              : 'Scontro in corso — Lancio dadi!'
-            : isBlitz
-              ? `Esito Blitz (${combat.blitzRolls} lanci)`
-              : 'Esito Combattimento'}
-        </span>
+      <div
+        className={`combat-banner ${isRolling ? 'is-rolling' : 'is-settled'} ${
+          !isRolling && combat.conquered ? 'is-conquest' : ''
+        }`}
+        role="status"
+        aria-live="assertive"
+      >
+        {/* Top header with drag grip, sword status, reset-pos & close buttons */}
+        <div className="combat-banner-header" title="Trascina per spostare dove preferisci">
+          <span className="combat-status-title">
+            <GripHorizontal size={14} className="combat-drag-grip" aria-hidden="true" />
+            <Swords
+              size={15}
+              className={`combat-sword-ico ${isRolling ? 'is-clashing' : ''}`}
+              aria-hidden="true"
+            />
+            {isRolling
+              ? isBlitz
+                ? `Assalto Blitz in corso (${combat.blitzRolls} lanci)...`
+                : 'Scontro in corso — Lancio dadi!'
+              : isBlitz
+                ? `Esito Blitz (${combat.blitzRolls} lanci)`
+                : 'Esito Combattimento'}
+          </span>
 
-        <button
-          type="button"
-          className="combat-close-btn"
-          onClick={onClose}
-          aria-label="Chiudi risultato combattimento"
-        >
-          <X size={15} aria-hidden="true" />
-        </button>
-      </div>
+          <div className="combat-header-actions">
+            {isMoved && (
+              <button
+                type="button"
+                className="combat-close-btn"
+                onClick={handleResetPosition}
+                title="Riporta al centro"
+                aria-label="Riporta la finestra combattimento al centro"
+              >
+                <RotateCcw size={13} aria-hidden="true" />
+              </button>
+            )}
+            <button
+              type="button"
+              className="combat-close-btn"
+              onClick={onClose}
+              aria-label="Chiudi risultato combattimento"
+            >
+              <X size={15} aria-hidden="true" />
+            </button>
+          </div>
+        </div>
 
       {/* Main 2-column battle stage: Dice on top, Colored Territory Names directly underneath */}
       <div className="combat-stage-grid">
@@ -287,6 +459,7 @@ export const CombatBanner: React.FC<CombatBannerProps> = ({
                 : ''}
           </span>
         )}
+      </div>
       </div>
     </div>
   );
