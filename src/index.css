@@ -4037,69 +4037,27 @@ dialog.app-modal::backdrop {
 }
 
 .gull-bob {
-  animation: gull-thermal-bob 3.2s ease-in-out infinite;
+  animation: gull-thermal-bob 2.2s ease-in-out infinite;
   will-change: transform;
 }
 
+/* Body rises subtly on each wing downstroke (16% & 50%) then glides smoothly (76%) */
 @keyframes gull-thermal-bob {
   0%,
   100% {
-    transform: translate3d(0, 0, 0);
-  }
-  50% {
-    transform: translate3d(0, -4.5px, 0);
-  }
-}
-
-.gull-wing-front {
-  transform-box: fill-box;
-  transform-origin: 92% 86%;
-  animation: gull-wingbeat-front 2.8s ease-in-out infinite;
-  will-change: transform;
-}
-
-.gull-wing-back {
-  transform-box: fill-box;
-  transform-origin: 10% 88%;
-  animation: gull-wingbeat-back 2.8s ease-in-out infinite;
-  will-change: transform;
-}
-
-@keyframes gull-wingbeat-front {
-  0%,
-  100% {
-    transform: rotate(0deg) scaleY(1);
+    transform: translate3d(0, 1.5px, 0);
   }
   18% {
-    transform: rotate(15deg) scaleY(0.76);
+    transform: translate3d(0, -3.8px, 0);
   }
-  36% {
-    transform: rotate(-10deg) scaleY(1.08);
+  34% {
+    transform: translate3d(0, 1.2px, 0);
   }
-  54% {
-    transform: rotate(12deg) scaleY(0.8);
+  52% {
+    transform: translate3d(0, -4.2px, 0);
   }
-  74% {
-    transform: rotate(-4deg) scaleY(1.02);
-  }
-}
-
-@keyframes gull-wingbeat-back {
-  0%,
-  100% {
-    transform: rotate(0deg) scaleY(1);
-  }
-  18% {
-    transform: rotate(-14deg) scaleY(0.76);
-  }
-  36% {
-    transform: rotate(9deg) scaleY(1.08);
-  }
-  54% {
-    transform: rotate(-11deg) scaleY(0.8);
-  }
-  74% {
-    transform: rotate(4deg) scaleY(1.02);
+  76% {
+    transform: translate3d(0, -1.6px, 0);
   }
 }
 
@@ -4292,8 +4250,6 @@ dialog.app-modal::backdrop {
   .gull-fly-east,
   .gull-fly-west,
   .gull-bob,
-  .gull-wing-front,
-  .gull-wing-back,
   .dolphin-arc,
   .dolphin-splash-out,
   .dolphin-splash-in,

@@ -711,65 +711,131 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
             </g>
           ))}
 
-          {/* Continuously Gliding & Wing-Flapping Mediterranean Seagulls (Gabbiani) */}
-          {[
-            { x: 350, y: 696, scale: 1.02, dir: 'east' as const, delay: '-4s', dur: '25s', flapDelay: '0s' },
-            { x: 386, y: 716, scale: 0.78, dir: 'east' as const, delay: '-5.8s', dur: '25s', flapDelay: '-0.8s' },
-            { x: 430, y: 672, scale: 0.88, dir: 'east' as const, delay: '-16s', dur: '28s', flapDelay: '-1.4s' },
-            { x: 1090, y: 684, scale: 0.96, dir: 'west' as const, delay: '-7s', dur: '27s', flapDelay: '-0.4s' },
-            { x: 1126, y: 666, scale: 0.74, dir: 'west' as const, delay: '-8.9s', dur: '27s', flapDelay: '-1.9s' },
-          ].map((gull, idx) => (
-            <g key={`gull-${idx}`} transform={`translate(${gull.x}, ${gull.y})`}>
-              <g
-                className={gull.dir === 'east' ? 'gull-fly-east' : 'gull-fly-west'}
-                style={{ animationDelay: gull.delay, animationDuration: gull.dur }}
-              >
-                <g className="gull-bob" style={{ animationDelay: gull.flapDelay }}>
-                  <g transform={`scale(${gull.dir === 'west' ? -gull.scale : gull.scale}, ${gull.scale})`}>
-                    {/* Soft shadow gliding on sea surface */}
-                    <path
-                      d="M -13 11 Q -6 7.5, 0 10 Q 6 7.5, 13 11 Q 6 10, 0 12 Q -6 10, -13 11 Z"
-                      fill="#07192B"
-                      opacity="0.22"
-                    />
-                    {/* Flapping back wing */}
-                    <g className="gull-wing-back" style={{ animationDelay: gull.flapDelay }}>
+          {/* Realistic Articulated Wing-Flapping & Gliding Mediterranean Seagulls (Gabbiani) */}
+          {(() => {
+            const backUp =
+              'M 0.8 -0.4 C 4.2 -7.6, 9.4 -14.8, 16.4 -13.2 C 11.8 -8.0, 7.4 -2.8, 3.8 0.8 Z';
+            const backDown =
+              'M 0.8 -0.4 C 4.8 4.8, 10.0 11.8, 16.2 11.2 C 11.4 7.6, 7.0 3.6, 3.8 0.8 Z';
+            const backGlide =
+              'M 0.8 -0.4 C 6.0 -6.0, 12.6 -7.2, 19.2 -3.4 C 13.8 -2.5, 8.2 -1.2, 3.8 0.8 Z';
+
+            const backTipUp =
+              'M 11.4 -12.6 C 13.4 -13.5, 15.1 -13.6, 16.4 -13.2 C 14.5 -11.2, 13.0 -9.5, 11.2 -8.0 Z';
+            const backTipDown =
+              'M 11.2 9.4 C 13.2 10.8, 14.9 11.4, 16.2 11.2 C 14.1 9.6, 12.4 8.2, 10.7 6.8 Z';
+            const backTipGlide =
+              'M 13.8 -5.8 C 16.0 -5.3, 17.8 -4.4, 19.2 -3.4 C 17.0 -3.0, 15.0 -2.7, 13.2 -2.5 Z';
+
+            const frontUp =
+              'M -2.5 0.4 C -5.6 -7.0, -10.8 -15.2, -18.4 -13.8 C -13.4 -8.4, -8.2 -2.8, -3.8 1.9 Z';
+            const frontDown =
+              'M -2.5 0.4 C -6.8 5.6, -12.6 13.4, -19.2 12.8 C -13.8 8.6, -8.2 4.4, -3.8 1.9 Z';
+            const frontGlide =
+              'M -2.5 0.4 C -8.0 -5.6, -15.6 -7.0, -22.4 -2.8 C -16.2 -2.0, -9.2 -0.4, -3.8 1.9 Z';
+
+            const frontTipUp =
+              'M -13.0 -13.0 C -15.2 -14.0, -17.1 -14.1, -18.4 -13.8 C -16.3 -11.6, -14.6 -9.9, -12.6 -8.4 Z';
+            const frontTipDown =
+              'M -13.8 11.0 C -16.0 12.4, -17.9 13.0, -19.2 12.8 C -17.0 11.1, -15.1 9.6, -13.2 8.1 Z';
+            const frontTipGlide =
+              'M -16.4 -5.5 C -19.0 -5.0, -21.0 -4.0, -22.4 -2.8 C -20.0 -2.4, -17.8 -2.2, -15.8 -2.0 Z';
+
+            const keyTimes = '0; 0.16; 0.34; 0.50; 0.76; 1';
+            const keySplines = '0.4 0 0.6 1; 0.4 0 0.6 1; 0.4 0 0.6 1; 0.35 0 0.65 1; 0.4 0 0.6 1';
+
+            const backWingAnim = `${backUp}; ${backDown}; ${backUp}; ${backDown}; ${backGlide}; ${backUp}`;
+            const backTipAnim = `${backTipUp}; ${backTipDown}; ${backTipUp}; ${backTipDown}; ${backTipGlide}; ${backTipUp}`;
+            const frontWingAnim = `${frontUp}; ${frontDown}; ${frontUp}; ${frontDown}; ${frontGlide}; ${frontUp}`;
+            const frontTipAnim = `${frontTipUp}; ${frontTipDown}; ${frontTipUp}; ${frontTipDown}; ${frontTipGlide}; ${frontTipUp}`;
+
+            return [
+              { x: 340, y: 694, scale: 1.32, dir: 'east' as const, delay: '-4s', dur: '26s', flapDur: '2.2s', flapBegin: '0s', bobDelay: '0s' },
+              { x: 384, y: 718, scale: 1.04, dir: 'east' as const, delay: '-6.2s', dur: '26s', flapDur: '2.05s', flapBegin: '-0.7s', bobDelay: '-0.7s' },
+              { x: 430, y: 668, scale: 1.16, dir: 'east' as const, delay: '-16.5s', dur: '29s', flapDur: '2.35s', flapBegin: '-1.3s', bobDelay: '-1.3s' },
+              { x: 1090, y: 682, scale: 1.24, dir: 'west' as const, delay: '-7.5s', dur: '28s', flapDur: '2.25s', flapBegin: '-0.4s', bobDelay: '-0.4s' },
+              { x: 1134, y: 662, scale: 0.98, dir: 'west' as const, delay: '-9.6s', dur: '28s', flapDur: '2.1s', flapBegin: '-1.6s', bobDelay: '-1.6s' },
+            ].map((gull, idx) => (
+              <g key={`gull-${idx}`} transform={`translate(${gull.x}, ${gull.y})`}>
+                <g
+                  className={gull.dir === 'east' ? 'gull-fly-east' : 'gull-fly-west'}
+                  style={{ animationDelay: gull.delay, animationDuration: gull.dur }}
+                >
+                  <g
+                    className="gull-bob"
+                    style={{ animationDelay: gull.bobDelay, animationDuration: gull.flapDur }}
+                  >
+                    <g transform={`scale(${gull.dir === 'west' ? -gull.scale : gull.scale}, ${gull.scale})`}>
+                      {/* Soft shadow gliding underneath on sea surface */}
+                      <ellipse cx="-2" cy="14.5" rx="11" ry="2.2" fill="#07192B" opacity="0.2" />
+
+                      {/* Articulated Far/Back Wing (morphs high upstroke -> deep downstroke -> glide) */}
+                      <path d={backGlide} fill="#DCE6F0" stroke="#7E97B0" strokeWidth="0.45" strokeLinejoin="round">
+                        <animate
+                          attributeName="d"
+                          values={backWingAnim}
+                          keyTimes={keyTimes}
+                          keySplines={keySplines}
+                          calcMode="spline"
+                          dur={gull.flapDur}
+                          begin={gull.flapBegin}
+                          repeatCount="indefinite"
+                        />
+                      </path>
+                      <path d={backTipGlide} fill="#1E293B">
+                        <animate
+                          attributeName="d"
+                          values={backTipAnim}
+                          keyTimes={keyTimes}
+                          keySplines={keySplines}
+                          calcMode="spline"
+                          dur={gull.flapDur}
+                          begin={gull.flapBegin}
+                          repeatCount="indefinite"
+                        />
+                      </path>
+
+                      {/* Streamlined white seagull body, fanned tail, golden beak & eye */}
                       <path
-                        d="M 1 -0.5 C 5.5 -6.5, 11.5 -7.8, 17 -4.2 C 12.5 -3.6, 8.2 -2.2, 4 0.8 Z"
-                        fill="#DCE6F0"
-                        stroke="#8EA5BC"
-                        strokeWidth="0.45"
+                        d="M -9.0 1.6 L -4.0 0.4 C -1.0 -1.0, 3.8 -1.2, 7.0 0.2 C 5.0 2.0, 0.4 2.6, -4.2 2.2 L -9.4 3.0 Z"
+                        fill="#FFFFFF"
+                        stroke="#AFC2D4"
+                        strokeWidth="0.42"
                       />
-                      <path d="M 12.6 -5.7 C 14.5 -5.4, 16.0 -4.8, 17.2 -4.1 C 15.4 -3.9, 13.7 -4.1, 12.2 -4.4 Z" fill="#1E293B" />
-                    </g>
-                    {/* Streamlined white seagull body & golden beak */}
-                    <path
-                      d="M -7.5 1.8 L -3.5 0.6 C -1.2 -0.6, 3.2 -0.9, 6.2 0.2 C 4.5 1.8, 0.2 2.4, -3.6 2.1 L -7.8 2.8 Z"
-                      fill="#FFFFFF"
-                      stroke="#B8C8D8"
-                      strokeWidth="0.4"
-                    />
-                    <path d="M 5.9 0.0 L 8.2 0.6 L 5.8 1.0 Z" fill="#F5B82E" />
-                    <circle cx="5.2" cy="0.3" r="0.45" fill="#1E293B" />
-                    {/* Flapping foreground cambered wing */}
-                    <g className="gull-wing-front" style={{ animationDelay: gull.flapDelay }}>
-                      <path
-                        d="M -2.2 0.6 C -7.2 -5.8, -14.2 -7.4, -19.5 -3.4 C -14.2 -2.8, -8.5 -1.1, -3.2 1.6 Z"
-                        fill="#F8FBFF"
-                        stroke="#9BB0C4"
-                        strokeWidth="0.45"
-                      />
-                      <path
-                        d="M -2.8 0.3 C -7.5 -4.6, -13.2 -5.9, -17.4 -3.5 C -13.4 -3.6, -8.4 -2.2, -3.5 0.6 Z"
-                        fill="#B8C9DA"
-                      />
-                      <path d="M -14.6 -5.0 C -16.8 -4.7, -18.5 -4.0, -19.6 -3.3 C -17.6 -3.0, -15.6 -3.2, -13.8 -3.6 Z" fill="#1E293B" />
+                      <path d="M 6.6 0.0 L 9.4 0.7 L 6.5 1.2 Z" fill="#F5B82E" />
+                      <circle cx="5.7" cy="0.3" r="0.5" fill="#1E293B" />
+
+                      {/* Articulated Near/Foreground Wing (sweeps above back & deep below belly!) */}
+                      <path d={frontGlide} fill="#F8FBFF" stroke="#8CA4BA" strokeWidth="0.48" strokeLinejoin="round">
+                        <animate
+                          attributeName="d"
+                          values={frontWingAnim}
+                          keyTimes={keyTimes}
+                          keySplines={keySplines}
+                          calcMode="spline"
+                          dur={gull.flapDur}
+                          begin={gull.flapBegin}
+                          repeatCount="indefinite"
+                        />
+                      </path>
+                      <path d={frontTipGlide} fill="#1E293B">
+                        <animate
+                          attributeName="d"
+                          values={frontTipAnim}
+                          keyTimes={keyTimes}
+                          keySplines={keySplines}
+                          calcMode="spline"
+                          dur={gull.flapDur}
+                          begin={gull.flapBegin}
+                          repeatCount="indefinite"
+                        />
+                      </path>
                     </g>
                   </g>
                 </g>
               </g>
-            </g>
-          ))}
+            ));
+          })()}
         </g>
 
         {/* LAYER 3: MARITIME ROUTES & BRIDGES (RENDERED ABOVE POLYGONS SO NEVER COVERED!) */}
