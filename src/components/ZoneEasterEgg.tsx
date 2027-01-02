@@ -53,8 +53,8 @@ const CHARACTER_CONFIG: Record<
   sgribaz: {
     badge: 'GENNERUXI · SGRIBAZ',
     title: 'Sgribaz',
-    quote: '🎵 Ritornello da Genneruxi',
-    subtitle: 'Soundtrack del quartiere',
+    quote: "🎵 Un'altra lingua (feat. Praci)",
+    subtitle: 'Genneruxi Soundtrack',
     monogram: 'SG',
     emoji: '🎤',
     isMusic: true,
@@ -69,19 +69,19 @@ const CHARACTER_CONFIG: Record<
     isMusic: true,
   },
   cool_caddish: {
-    badge: 'TORRE DELLE STELLE · COOL CADDISH',
+    badge: 'TORRE STELLE · COOL CADDISH',
     title: 'Cool Caddish',
     quote: '🎵 Torre delle Stelle',
-    subtitle: 'Ritornello della costa',
+    subtitle: 'Cool Caddish & Steve Hem',
     monogram: 'CC',
     emoji: '🌅',
     isMusic: true,
   },
   sonia: {
-    badge: 'BONARIA · SONIA 2 EURO',
+    badge: 'SAN BENEDETTO · SONIA 2 EURO',
     title: 'Sonia 2 Euro',
     quote: '«Me li dai due euro?»',
-    subtitle: 'Pedaggio a Bonaria',
+    subtitle: 'Pedaggio a San Benedetto',
     monogram: '2€',
     emoji: '🪙',
   },
@@ -113,13 +113,17 @@ function playFallbackForKind(kind: ZoneEasterEggKind): void {
   }
 }
 
-export function playZoneEasterEggAudio(kind: ZoneEasterEggKind, clipIndex = 0): void {
+export function playZoneEasterEggAudio(
+  kind: ZoneEasterEggKind,
+  clipIndex = 0,
+  onEnded?: () => void,
+): void {
   if (isSoundMuted()) return;
   const media = getZoneMedia(kind);
   const activeAudio =
     media.audioClips.length > 0 ? media.audioClips[clipIndex % media.audioClips.length] : null;
   if (activeAudio) {
-    playOptionalClipOrFallback(activeAudio, () => playFallbackForKind(kind));
+    playOptionalClipOrFallback(activeAudio, () => playFallbackForKind(kind), onEnded);
   } else {
     playFallbackForKind(kind);
   }

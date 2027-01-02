@@ -883,9 +883,9 @@ export const RoomInfoModal: React.FC<LogAndPlayersModalProps> = ({
             <button
               type="button"
               className="egg-preview-btn"
-              onClick={() => onPreviewEasterEgg('bonaria_urpinu')}
+              onClick={() => onPreviewEasterEgg('san_benedetto')}
             >
-              🪙 Bonaria (Sonia 2€)
+              🪙 S. Benedetto (Sonia 2€)
             </button>
             <button
               type="button"

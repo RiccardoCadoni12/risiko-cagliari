@@ -131,6 +131,21 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
   );
   const attackCooldownTimer = useRef<number | null>(null);
   const eggClipCounters = useRef<Partial<Record<ZoneEasterEggEvent['kind'], number>>>({});
+  const lastClickEggRef = useRef<{
+    toId: string;
+    kind: ZoneEasterEggEvent['kind'];
+    clipIndex: number;
+    ts: number;
+  } | null>(null);
+
+  const fireClickAttackEasterEgg = (toId: string) => {
+    const kind = getZoneEasterEggKind(toId);
+    if (!kind) return;
+    const nextClip = eggClipCounters.current[kind] ?? 0;
+    eggClipCounters.current[kind] = nextClip + 1;
+    playZoneEasterEggAudio(kind, nextClip);
+    lastClickEggRef.current = { toId, kind, clipIndex: nextClip, ts: Date.now() };
+  };
 
   // Synchronous (0-frame flicker) check: while a new combat's dice are still tumbling,
   // hold the map, player totals, conquest dock, and victory modal at pre-combat values!
@@ -357,13 +372,28 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
 
     const eggKind = getZoneEasterEggKind(ev.toId);
     if (eggKind) {
-      const nextClip = eggClipCounters.current[eggKind] ?? 0;
-      eggClipCounters.current[eggKind] = nextClip + 1;
+      const clickMatch =
+        lastClickEggRef.current &&
+        lastClickEggRef.current.toId === ev.toId &&
+        lastClickEggRef.current.kind === eggKind &&
+        Date.now() - lastClickEggRef.current.ts < 3000
+          ? lastClickEggRef.current
+          : null;
+      lastClickEggRef.current = null;
+
+      const clipIndex = clickMatch
+        ? clickMatch.clipIndex
+        : (eggClipCounters.current[eggKind] ?? 0);
+      if (!clickMatch) {
+        eggClipCounters.current[eggKind] = clipIndex + 1;
+      }
+
       setActiveEasterEgg({
         id: `${ev.id}-${eggKind}`,
         kind: eggKind,
         territoryId: ev.toId,
-        clipIndex: nextClip,
+        clipIndex,
+        playedInClick: Boolean(clickMatch),
       });
     }
 
@@ -379,15 +409,13 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
     };
   }, [game.lastCombat?.id]);
 
-  // Auto-hide zone Easter egg banner (long enough for local song chorus clips)
+  // Auto-hide zone Easter egg banner (long enough for full local MP3 clips; user can always tap X anytime)
   useEffect(() => {
     if (!activeEasterEgg) return;
     const durationMs =
-      activeEasterEgg.kind === 'sgribaz' ||
-      activeEasterEgg.kind === 'cool_caddish' ||
-      activeEasterEgg.kind === 'sconvolts'
-        ? 11_000
-        : 7_500;
+      activeEasterEgg.kind === 'primo_molo' || activeEasterEgg.kind === 'pirri_cascata'
+        ? 7_500
+        : 22_000;
     const t = window.setTimeout(() => {
       setActiveEasterEgg((cur) => (cur?.id === activeEasterEgg.id ? null : cur));
     }, durationMs);
@@ -1285,6 +1313,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
                     disabled={attackCooling}
                     onClick={() => {
                       unlockAudio();
+                      fireClickAttackEasterEgg(targetId);
                       triggerAttackCooldown(1300);
                       manager.dispatchAction({
                         type: 'ATTACK',
@@ -1303,6 +1332,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
                     disabled={attackCooling}
                     onClick={() => {
                       unlockAudio();
+                      fireClickAttackEasterEgg(targetId);
                       triggerAttackCooldown(1700);
                       manager.dispatchAction({
                         type: 'BLITZ_ATTACK',

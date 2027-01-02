@@ -18,7 +18,7 @@ Puoi mettere **più file audio** (e anche più foto) per lo stesso personaggio n
 - **Torre delle Stelle — Cool Caddish (ritornello Torre delle Stelle)**
   - Foto: `cool-caddish.jpg` (o `.png`)
   - Audio: `cool-caddish-1.mp3`, `cool-caddish-2.mp3`, ...
-- **Bonaria — Sonia 2 Euro ("Me li dai due euro?")**
+- **San Benedetto — Sonia 2 Euro ("Me li dai due euro?")**
   - Foto: `sonia.jpg` (o `.png`)
   - Audio: `sonia-1.mp3`, `sonia-2.mp3`, ...
 - **Villasimius — Primo Molo**

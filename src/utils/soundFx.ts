@@ -367,12 +367,17 @@ export function stopEasterEggAudio(): void {
 }
 
 /** Try playing an optional local MP3 clip; if missing or blocked, invoke fallback */
-export function playOptionalClipOrFallback(clipUrl: string, onFallback: () => void): void {
+export function playOptionalClipOrFallback(
+  clipUrl: string,
+  onFallback: () => void,
+  onEnded?: () => void,
+): void {
   if (typeof window === 'undefined' || isSoundMuted()) return;
   ensureAudioSessionPlayback();
   stopEasterEggAudio();
   try {
     const audio = new Audio(clipUrl);
+    audio.preload = 'auto';
     audio.volume = 0.95;
     activeCustomAudio = audio;
     let fellBack = false;
@@ -383,6 +388,14 @@ export function playOptionalClipOrFallback(clipUrl: string, onFallback: () => vo
       onFallback();
     };
     audio.addEventListener('error', triggerFallback, { once: true });
+    audio.addEventListener(
+      'ended',
+      () => {
+        if (activeCustomAudio === audio) activeCustomAudio = null;
+        onEnded?.();
+      },
+      { once: true },
+    );
     const playPromise = audio.play();
     if (playPromise && typeof playPromise.catch === 'function') {
       playPromise.catch(triggerFallback);

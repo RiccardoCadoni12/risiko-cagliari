@@ -40,7 +40,11 @@ function collectMatchingAssets(globMap: Record<string, string>, prefixes: string
     const filename = path.split('/').pop()?.toLowerCase() ?? '';
     const stem = filename.replace(/\.[^.]+$/, '');
     const matched = prefixes.some(
-      (p) => stem === p || stem.startsWith(`${p}-`) || stem.startsWith(`${p}_`) || /^\d+$/.test(stem.slice(p.length)),
+      (p) =>
+        stem === p ||
+        stem.startsWith(`${p}-`) ||
+        stem.startsWith(`${p}_`) ||
+        (stem.startsWith(p) && /^\d+$/.test(stem.slice(p.length))),
     );
     if (matched) {
       matches.push({ name: filename, url });
@@ -64,7 +68,7 @@ export function getZoneMedia(kind: ZoneEasterEggKind): ZoneMediaBundle {
  * 2. Genneruxi -> Sgribaz (ritornello)
  * 3. Sant'Elia -> Sconvolts (coro Cagliari)
  * 4. Torre delle Stelle -> Cool Caddish (ritornello Torre delle Stelle)
- * 5. Bonaria -> Sonia 2 Euro ("Me li dai due euro?")
+ * 5. San Benedetto -> Sonia 2 Euro ("Me li dai due euro?")
  * 6. Villasimius -> Logo Primo Molo
  * 7. Pirri (Pirri Centro & Barracca Manna) -> Cascata
  */
@@ -78,7 +82,7 @@ export function getZoneEasterEggKind(territoryId: string): ZoneEasterEggKind | n
       return 'sconvolts';
     case 'torre_stelle':
       return 'cool_caddish';
-    case 'bonaria_urpinu':
+    case 'san_benedetto':
       return 'sonia';
     case 'villasimius':
       return 'primo_molo';
