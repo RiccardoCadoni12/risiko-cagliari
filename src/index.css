@@ -4917,6 +4917,602 @@ dialog.app-modal::backdrop {
   }
 }
 
+/* ============================================================================
+   DELUXE AESTHETIC UPGRADE:
+   1. Sunset Cagliari Backdrop & Heraldic Crest
+   2. Battle Arc & Impact Burst + Crowned Continents
+   3. Deluxe Territory Card Frames & Victory Confetti
+   4. "Notte sul Golfo" Dark Board Theme ([data-theme="night"])
+   ============================================================================ */
+
+/* Sunset Panorama Backdrop behind Home & Lobby */
+.lobby-shell {
+  position: relative;
+  overflow-x: hidden;
+}
+
+.cagliari-sunset-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.sunset-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.lobby-card {
+  position: relative;
+  z-index: 2;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.home-top-utility {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.home-edition-tag {
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+.theme-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  min-inline-size: 34px;
+  min-block-size: 32px;
+  padding: 0.2rem 0.56rem;
+  border-radius: 999px;
+  background: var(--limestone-warm);
+  border: 1px solid var(--border-strong);
+  color: var(--sea-deep);
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+
+.theme-pill-btn:hover {
+  filter: brightness(1.06);
+}
+
+.crest-mark.crest-heraldic {
+  width: 82px;
+  height: 82px;
+  background: transparent;
+  box-shadow: none;
+  border: none;
+  margin-bottom: 0.1rem;
+}
+
+.risiko-crest-svg {
+  filter: drop-shadow(0 6px 14px rgba(10, 22, 42, 0.35));
+}
+
+/* Battle Arc & Impact Starburst SVG Animations */
+.battle-arc-live {
+  animation: battle-arc-march 0.9s linear infinite;
+}
+
+@keyframes battle-arc-march {
+  from {
+    stroke-dashoffset: 36;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.combat-impact-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: combat-shockwave 1.15s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+@keyframes combat-shockwave {
+  0% {
+    transform: scale(0.75);
+    opacity: 0.95;
+  }
+  100% {
+    transform: scale(2.45);
+    opacity: 0;
+  }
+}
+
+.combat-conquest-star {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: conquest-burst 1.2s ease-out infinite;
+}
+
+@keyframes conquest-burst {
+  0% {
+    transform: scale(0.35) rotate(0deg);
+    opacity: 0.95;
+  }
+  55% {
+    transform: scale(1.2) rotate(32deg);
+    opacity: 0.82;
+  }
+  100% {
+    transform: scale(1.65) rotate(60deg);
+    opacity: 0;
+  }
+}
+
+.continent-tag.is-conquered {
+  fill: #ffe680;
+}
+
+.player-pill-crown {
+  font-size: 0.68rem;
+  line-height: 1;
+  flex-shrink: 0;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.25));
+}
+
+/* Deluxe Territory Card Double Frame & Emblem Halo */
+.risiko-card {
+  padding: 4px;
+  background: linear-gradient(160deg, #fffdf8 0%, #f3e6cc 100%);
+  border: 2px solid #d4a84f;
+}
+
+.rcard-inner-frame {
+  width: 100%;
+  height: 100%;
+  border-radius: 10px;
+  border: 1px solid rgba(166, 116, 16, 0.34);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.26rem;
+  padding-bottom: 0.58rem;
+  background: radial-gradient(circle at 50% 42%, rgba(255, 255, 255, 0.85), rgba(247, 236, 212, 0.55));
+}
+
+.rcard-emblem-halo {
+  width: 58px;
+  height: 58px;
+  margin-top: 0.24rem;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(
+    circle at 50% 45%,
+    #ffffff 0%,
+    color-mix(in srgb, var(--emblem-accent, #c89622) 15%, #fffdf6) 100%
+  );
+  border: 1.5px solid color-mix(in srgb, var(--emblem-accent, #c89622) 34%, #d4a84f);
+  box-shadow: inset 0 1px 3px rgba(255, 255, 255, 0.9), 0 3px 8px rgba(17, 45, 71, 0.12);
+}
+
+.rcard-emblem-halo .rcard-emblem {
+  margin-top: 0;
+  min-height: 0;
+}
+
+/* Victory Confetti Celebration */
+.victory-hero-card {
+  position: relative;
+  overflow: hidden;
+}
+
+.victory-confetti-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 0;
+}
+
+.victory-hero-card > :not(.victory-confetti-layer) {
+  position: relative;
+  z-index: 1;
+}
+
+.confetti-piece {
+  position: absolute;
+  top: -12px;
+  left: var(--cf-x, 50%);
+  width: 8px;
+  height: 14px;
+  border-radius: 2px;
+  background: var(--cf-col, #ffe066);
+  opacity: 0.9;
+  animation: confetti-fall var(--cf-dur, 2.8s) linear var(--cf-delay, 0s) infinite;
+}
+
+@keyframes confetti-fall {
+  0% {
+    transform: translate3d(0, -14px, 0) rotate(var(--cf-rot, 0deg));
+    opacity: 0.95;
+  }
+  85% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate3d(18px, 290px, 0) rotate(calc(var(--cf-rot, 0deg) + 340deg));
+    opacity: 0;
+  }
+}
+
+/* PC Topbar Theme Toggle & Info Modal Theme Row */
+.topbar-theme-btn {
+  display: none;
+  place-items: center;
+  min-inline-size: 40px;
+  min-block-size: 42px;
+  border-radius: 10px;
+  background: var(--limestone-warm);
+  border: 1px solid var(--border-soft);
+  color: var(--sea-deep);
+}
+
+@media (min-width: 1024px) {
+  .topbar-theme-btn {
+    display: grid;
+  }
+
+  .topbar-theme-btn:hover {
+    filter: brightness(1.08);
+  }
+}
+
+.info-theme-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.52rem 0.72rem;
+  border-radius: var(--radius-sm);
+  background: var(--limestone-card);
+  border: 1px solid var(--border-soft);
+  font-size: 0.84rem;
+}
+
+/* ============================================================================
+   THEME: "NOTTE SUL GOLFO" (SEAMLESS MIDNIGHT SEA & ANTIQUE GOLD BOARD)
+   ============================================================================ */
+
+:root[data-theme='night'] {
+  --limestone: #0d2138;
+  --limestone-warm: #142f4d;
+  --limestone-card: #112842;
+  --sea-deep: #f6efe2;
+  --sea-mid: #1a3a5e;
+  --ink: #f4eee1;
+  --ink-muted: #9eb9d4;
+  --border-soft: rgba(244, 207, 91, 0.22);
+  --border-strong: rgba(244, 207, 91, 0.38);
+  --cagliari-blue: #2f7bd6;
+  --cagliari-blue-dark: #1d579e;
+  --emerald: #22a06b;
+}
+
+:root[data-theme='night'] .lobby-card {
+  background: rgba(11, 28, 48, 0.9);
+  border: 1.5px solid rgba(244, 207, 91, 0.34);
+  box-shadow: 0 22px 54px rgba(3, 10, 20, 0.65);
+}
+
+:root[data-theme='night'] .home-title,
+:root[data-theme='night'] .modal-title,
+:root[data-theme='night'] .brand-inline {
+  color: #ffe8a3;
+}
+
+:root[data-theme='night'] .text-input {
+  background: #0a1a2d;
+  color: #fffdf7;
+  border-color: rgba(244, 207, 91, 0.3);
+}
+
+:root[data-theme='night'] .text-input::placeholder {
+  color: #7c99b8;
+}
+
+:root[data-theme='night'] .seg-tab.active,
+:root[data-theme='night'] .mode-pill.active,
+:root[data-theme='night'] .step-btn.active {
+  background: linear-gradient(135deg, #2563eb 0%, #1b4f9c 100%);
+  color: #ffffff;
+  border-color: rgba(244, 207, 91, 0.48);
+}
+
+:root[data-theme='night'] .color-swatch-btn.selected {
+  background: #1a3759;
+  box-shadow: 0 0 0 2px var(--swatch);
+}
+
+:root[data-theme='night'] .room-code-hero {
+  background: linear-gradient(145deg, #071627 0%, #143254 100%);
+  border: 1px solid rgba(244, 207, 91, 0.36);
+}
+
+:root[data-theme='night'] .game-topbar,
+:root[data-theme='night'] .bottom-dock {
+  background: rgba(11, 27, 46, 0.96);
+  border-color: rgba(244, 207, 91, 0.24);
+}
+
+:root[data-theme='night'] .players-strip {
+  background: #091a2e;
+  border-top-color: rgba(244, 207, 91, 0.16);
+}
+
+:root[data-theme='night'] .player-pill {
+  background: #112842;
+  color: #eef5fc;
+  border-color: rgba(158, 185, 212, 0.16);
+}
+
+:root[data-theme='night'] .player-pill.is-active {
+  background: #19385c;
+  box-shadow: 0 0 0 1px var(--p-col), 0 3px 10px rgba(0, 0, 0, 0.32);
+}
+
+:root[data-theme='night'] .player-pill-cards {
+  background: #0a1b2e;
+  color: #fde68a;
+  border-color: rgba(244, 207, 91, 0.25);
+}
+
+:root[data-theme='night'] .player-pill-cards.has-tris-ready {
+  background: #422605;
+  border-color: #f59e0b;
+  color: #fde68a;
+}
+
+:root[data-theme='night'] .phase-stepper {
+  background: #0b1e34;
+  border-top-color: rgba(244, 207, 91, 0.15);
+}
+
+:root[data-theme='night'] .phase-step.active {
+  background: linear-gradient(135deg, #f4cf5b 0%, #d99b1e 100%);
+  color: #161004;
+}
+
+:root[data-theme='night'] .phase-step.active .phase-num {
+  background: rgba(22, 16, 4, 0.2);
+}
+
+:root[data-theme='night'] .hud-labeled-btn,
+:root[data-theme='night'] .topbar-volume-inline,
+:root[data-theme='night'] .topbar-theme-btn,
+:root[data-theme='night'] .vol-panel-mute-btn,
+:root[data-theme='night'] .vol-close-btn {
+  background: #142f4d;
+  border-color: rgba(244, 207, 91, 0.22);
+  color: #f5efe2;
+}
+
+:root[data-theme='night'] .hud-labeled-btn:hover,
+:root[data-theme='night'] .topbar-theme-btn:hover {
+  background: #1c3e64;
+  border-color: rgba(244, 207, 91, 0.45);
+}
+
+:root[data-theme='night'] .hud-labeled-btn.is-chat-open {
+  background: #f4cf5b;
+  border-color: #ffe680;
+  color: #161004;
+}
+
+:root[data-theme='night'] .volume-bar-panel {
+  background: #0f2540;
+  border-top-color: rgba(244, 207, 91, 0.28);
+}
+
+:root[data-theme='night'] .volume-range-input {
+  background: linear-gradient(
+    to right,
+    #f4cf5b 0%,
+    #f4cf5b var(--vol-pct, 85%),
+    #234366 var(--vol-pct, 85%),
+    #234366 100%
+  );
+}
+
+:root[data-theme='night'] .volume-range-input::-webkit-slider-thumb {
+  border-color: #f4cf5b;
+  background: #fffdf5;
+}
+
+:root[data-theme='night'] .volume-range-input::-moz-range-thumb {
+  border-color: #f4cf5b;
+  background: #fffdf5;
+}
+
+:root[data-theme='night'] .reinforce-terr-chip {
+  background: #142f4d;
+  color: #f5efe2;
+  border-color: rgba(244, 207, 91, 0.22);
+}
+
+:root[data-theme='night'] .reinforce-terr-chip.selected {
+  background: linear-gradient(135deg, #f4cf5b 0%, #d99b1e 100%);
+  color: #161004;
+  border-color: #ffe680;
+}
+
+:root[data-theme='night'] .map-ctrl-btn {
+  background: rgba(13, 33, 56, 0.92);
+  color: #ffe8a3;
+  border-color: rgba(244, 207, 91, 0.36);
+}
+
+:root[data-theme='night'] .map-ctrl-btn:hover,
+:root[data-theme='night'] .map-ctrl-btn.active {
+  background: #1c3f66;
+  border-color: #ffe066;
+}
+
+:root[data-theme='night'] .native-modal {
+  background: #0e223a;
+  color: #f4eee1;
+  border: 1.5px solid rgba(244, 207, 91, 0.34);
+}
+
+:root[data-theme='night'] .modal-header {
+  background: #0a1b2f;
+  border-bottom-color: rgba(244, 207, 91, 0.2);
+}
+
+:root[data-theme='night'] .btn-secondary {
+  background: #163456;
+  color: #f4eee1;
+  border-color: rgba(244, 207, 91, 0.28);
+}
+
+:root[data-theme='night'] .risiko-card {
+  color: #102a47;
+}
+
+:root[data-theme='night'] .rcard-symbol {
+  color: #6b5b47;
+}
+
+:root[data-theme='night'] .rcard-name {
+  color: #102a47;
+}
+
+:root[data-theme='night'] .chat-tendina {
+  background: #0d2138;
+  border-bottom-color: rgba(244, 207, 91, 0.34);
+}
+
+:root[data-theme='night'] .chat-bubble {
+  background: #153152;
+  color: #f4eee1;
+  border-color: rgba(244, 207, 91, 0.16);
+}
+
+:root[data-theme='night'] .chat-bubble.is-mine {
+  background: #1d4a80;
+}
+
+:root[data-theme='night'] .chat-quick-chip {
+  background: #142f4d;
+  color: #f4eee1;
+  border-color: rgba(244, 207, 91, 0.24);
+}
+
+:root[data-theme='night'] .combat-banner {
+  background: rgba(11, 27, 46, 0.96);
+  border-color: rgba(244, 207, 91, 0.42);
+  color: #f4eee1;
+}
+
+:root[data-theme='night'] .combat-outcome-bar.outcome-pending {
+  background: #163456;
+  color: #ffe8a3;
+}
+
+:root[data-theme='night'] .combat-outcome-bar.outcome-def-adv {
+  background: #133257;
+  color: #bfdbfe;
+  border-color: rgba(147, 197, 253, 0.32);
+}
+
+:root[data-theme='night'] .combat-outcome-bar.outcome-att-adv {
+  background: #42131c;
+  color: #fecdd3;
+  border-color: rgba(251, 113, 133, 0.35);
+}
+
+:root[data-theme='night'] .mission-card-box {
+  background: linear-gradient(155deg, #163252 0%, #0d2239 100%);
+  border-color: rgba(244, 207, 91, 0.38);
+}
+
+:root[data-theme='night'] .victory-hero-card {
+  background: linear-gradient(160deg, #173558 0%, #0c1f36 100%);
+  border-color: #f4cf5b;
+}
+
+:root[data-theme='night'] .victory-mission-reveal {
+  background: rgba(9, 24, 42, 0.78);
+  border-color: rgba(244, 207, 91, 0.3);
+}
+
+:root[data-theme='night'] .eyebrow-dark {
+  color: #fde68a;
+}
+
+:root[data-theme='night'] .match-timer-pill {
+  background: #142f4d;
+  color: #ffe8a3;
+  border-color: rgba(244, 207, 91, 0.24);
+}
+
+:root[data-theme='night'] .card-earned-pill {
+  background: #113b29;
+  color: #86efac;
+  border-color: rgba(74, 222, 128, 0.35);
+}
+
+:root[data-theme='night'] .reinforce-count-pill {
+  background: linear-gradient(135deg, #194d36 0%, #103524 100%);
+  color: #d1fae5;
+  border-color: rgba(74, 222, 128, 0.4);
+}
+
+:root[data-theme='night'] .score-row.is-turn {
+  background: #1a3b61;
+  border-color: #f4cf5b;
+  color: #fffdf7;
+}
+
+:root[data-theme='night'] .score-row.is-winner-row {
+  background: #2e2409;
+  border-color: #f4cf5b;
+  color: #fffdf7;
+}
+
+:root[data-theme='night'] .egg-preview-btn:hover {
+  background: #1c3e64;
+  border-color: rgba(244, 207, 91, 0.48);
+}
+
+:root[data-theme='night'] .player-dot,
+:root[data-theme='night'] .player-pill-dot,
+:root[data-theme='night'] .swatch-dot {
+  box-shadow: 0 0 0 1.4px rgba(255, 255, 255, 0.42);
+}
+
+:root[data-theme='night'] .hint-toast,
+:root[data-theme='night'] .card-toast,
+:root[data-theme='night'] .reinforce-live-toast,
+:root[data-theme='night'] .chat-preview-toast {
+  background: rgba(13, 33, 56, 0.96);
+  color: #f6efe2;
+  border-color: rgba(244, 207, 91, 0.36);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .battle-arc-live,
+  .combat-impact-ring,
+  .combat-conquest-star,
+  .confetti-piece {
+    animation: none !important;
+  }
+}
+
 
 
 

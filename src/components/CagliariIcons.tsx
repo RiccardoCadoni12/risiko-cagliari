@@ -384,3 +384,179 @@ export const CardSymbolIcon: React.FC<{
       return <JollyIcon size={size} className={className} />;
   }
 };
+
+/**
+ * Stemma araldico illustrato "Risiko Cagliari" (spade incrociate oro + alloro + scudo Cagliari Calcio)
+ */
+export const RisikoCagliariCrest: React.FC<{ size?: number }> = ({ size = 76 }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 96 96"
+    fill="none"
+    xmlns="http://www.w3.org/2000/svg"
+    aria-hidden="true"
+    className="risiko-crest-svg"
+  >
+    <defs>
+      <radialGradient id="crestGlow" cx="50%" cy="46%" r="50%">
+        <stop offset="0%" stopColor="#FFE680" stopOpacity="0.48" />
+        <stop offset="100%" stopColor="#FFE680" stopOpacity="0" />
+      </radialGradient>
+      <linearGradient id="crestSword" x1="16" y1="16" x2="80" y2="80" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stopColor="#FFF5C0" />
+        <stop offset="50%" stopColor="#E6B422" />
+        <stop offset="100%" stopColor="#9C6B0D" />
+      </linearGradient>
+    </defs>
+
+    {/* Warm golden medallion halo */}
+    <circle cx="48" cy="48" r="45" fill="url(#crestGlow)" />
+
+    {/* Crossed golden sabers behind shield */}
+    <g stroke="url(#crestSword)" strokeLinecap="round" strokeLinejoin="round">
+      <line x1="18" y1="20" x2="78" y2="76" strokeWidth="4.2" />
+      <line x1="78" y1="20" x2="18" y2="76" strokeWidth="4.2" />
+      {/* Hilts */}
+      <line x1="16" y1="68" x2="27" y2="79" strokeWidth="3.6" />
+      <line x1="80" y1="68" x2="69" y2="79" strokeWidth="3.6" />
+      <circle cx="15" cy="79" r="3.4" fill="#F4CF5B" stroke="#5A3A06" strokeWidth="1.2" />
+      <circle cx="81" cy="79" r="3.4" fill="#F4CF5B" stroke="#5A3A06" strokeWidth="1.2" />
+    </g>
+
+    {/* Subtle golden laurel ring */}
+    <path
+      d="M 22 66 C 12 52 14 31 28 19 M 74 66 C 84 52 82 31 68 19"
+      stroke="#F4CF5B"
+      strokeWidth="2.4"
+      strokeDasharray="4 4"
+      strokeLinecap="round"
+      opacity="0.82"
+    />
+
+    {/* Royal top crown accent */}
+    <path
+      d="M 36 16 L 40 8 L 48 13 L 56 8 L 60 16 Z"
+      fill="#F4CF5B"
+      stroke="#6B4406"
+      strokeWidth="1.3"
+      strokeLinejoin="round"
+    />
+
+    {/* Central Cagliari Rossoblù Quattro Mori Shield */}
+    <g transform="translate(18, 18) scale(0.94)">
+      <path
+        d="M32 2.5 L57.5 9.8 V31.8 C57.5 47.8 46.2 58 32 62.6 C17.8 58 6.5 47.8 6.5 31.8 V9.8 Z"
+        fill="#E6B422"
+        stroke="#4A2E05"
+        strokeWidth="1.6"
+      />
+      <path d="M32 5 L9 11.5 V31.5 C9 46.2 19.2 55.6 32 60 Z" fill="#B91C2E" />
+      <path d="M32 5 L55 11.5 V31.5 C55 46.2 44.8 55.6 32 60 Z" fill="#0B2354" />
+      <path
+        d="M32 18.5 L44.5 21.8 V32.8 C44.5 40.5 39 45.4 32 48 C25 45.4 19.5 40.5 19.5 32.8 V21.8 Z"
+        fill="#FFFFFF"
+        stroke="#E0B12B"
+        strokeWidth="1.6"
+      />
+      <rect x="30.1" y="19.5" width="3.8" height="27.2" fill="#C81E2B" />
+      <rect x="20.4" y="30.6" width="23.2" height="3.8" fill="#C81E2B" />
+      <circle cx="25.6" cy="26.3" r="2.35" fill="#151821" />
+      <circle cx="38.4" cy="26.3" r="2.35" fill="#151821" />
+      <circle cx="26.2" cy="39" r="2.2" fill="#151821" />
+      <circle cx="37.8" cy="39" r="2.2" fill="#151821" />
+    </g>
+  </svg>
+);
+
+/**
+ * Panorama stilizzato di Cagliari al tramonto (Castello, Bastione, Torre dell'Elefante & Sella del Diavolo sul Golfo degli Angeli)
+ */
+export const CagliariSunsetBackdrop: React.FC = () => (
+  <div className="cagliari-sunset-backdrop" aria-hidden="true">
+    <svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMax slice" className="sunset-svg">
+      <defs>
+        <linearGradient id="cagSkyGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#071324" />
+          <stop offset="42%" stopColor="#122B4A" />
+          <stop offset="72%" stopColor="#3B3454" />
+          <stop offset="88%" stopColor="#B8533D" />
+          <stop offset="100%" stopColor="#E69A4C" />
+        </linearGradient>
+        <radialGradient id="cagSunGlow" cx="50%" cy="68%" r="36%">
+          <stop offset="0%" stopColor="#FFE699" stopOpacity="0.95" />
+          <stop offset="32%" stopColor="#F59E42" stopOpacity="0.55" />
+          <stop offset="100%" stopColor="#F59E42" stopOpacity="0" />
+        </radialGradient>
+        <linearGradient id="cagSeaGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#183454" />
+          <stop offset="100%" stopColor="#071426" />
+        </linearGradient>
+      </defs>
+
+      {/* Twilight Mediterranean sky */}
+      <rect width="1440" height="900" fill="url(#cagSkyGrad)" />
+      {/* Twinkling evening stars above Castello */}
+      <g fill="#FFF5D6" opacity="0.65">
+        <circle cx="190" cy="110" r="1.4" />
+        <circle cx="340" cy="76" r="1.1" />
+        <circle cx="520" cy="140" r="1.6" />
+        <circle cx="880" cy="95" r="1.5" />
+        <circle cx="1090" cy="145" r="1.2" />
+        <circle cx="1275" cy="88" r="1.7" />
+        <circle cx="715" cy="64" r="1.3" />
+      </g>
+
+      {/* Golden sun dipping over Golfo degli Angeli */}
+      <rect width="1440" height="900" fill="url(#cagSunGlow)" />
+      <circle cx="720" cy="610" r="88" fill="#FFE8A3" opacity="0.88" />
+
+      {/* Far hills silhouette */}
+      <path
+        d="M 0 650 Q 190 590 380 622 Q 560 648 730 628 Q 920 605 1130 634 Q 1300 650 1440 618 L 1440 720 L 0 720 Z"
+        fill="#14233C"
+        opacity="0.72"
+      />
+
+      {/* Iconic Cagliari skyline: Castello, Torre dell'Elefante, Bastione di Saint Remy & Sella del Diavolo */}
+      <path
+        d="
+          M 0 700
+          L 0 645 Q 95 628 190 615
+          L 202 615 L 202 552 L 228 552 L 228 608
+          L 265 604 L 265 568 L 308 564 L 308 588
+          L 338 584 L 338 548 Q 368 532 398 548 L 398 584
+          L 442 588 L 442 560 L 478 560 L 478 594
+          Q 538 614 610 644
+          Q 730 676 885 660
+          Q 980 652 1065 604
+          Q 1118 574 1152 600
+          Q 1188 624 1222 590
+          Q 1272 548 1345 625
+          Q 1392 658 1440 662
+          L 1440 720 L 0 720 Z
+        "
+        fill="#0A192D"
+      />
+      {/* Warm golden Bastione arch lights */}
+      <g fill="#FCD34D" opacity="0.62">
+        <rect x="348" y="562" width="10" height="14" rx="5" />
+        <rect x="364" y="560" width="10" height="16" rx="5" />
+        <rect x="380" y="562" width="10" height="14" rx="5" />
+        <circle cx="215" cy="566" r="2.2" />
+        <circle cx="1315" cy="600" r="2.8" />
+      </g>
+
+      {/* Golfo degli Angeli sea foreground + golden sunset reflection */}
+      <rect x="0" y="692" width="1440" height="208" fill="url(#cagSeaGrad)" />
+      <g fill="#FFD68A" opacity="0.42">
+        <rect x="640" y="706" width="160" height="4" rx="2" />
+        <rect x="665" y="720" width="110" height="3.5" rx="2" />
+        <rect x="682" y="736" width="76" height="3" rx="2" />
+        <rect x="698" y="754" width="44" height="2.6" rx="2" />
+        <rect x="708" y="772" width="24" height="2.2" rx="1" />
+      </g>
+    </svg>
+  </div>
+);
+

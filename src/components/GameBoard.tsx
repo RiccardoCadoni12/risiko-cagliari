@@ -11,9 +11,11 @@ import {
   Layers,
   MapPin,
   MessageCircle,
+  Moon,
   RefreshCw,
   RotateCcw,
   Sparkles,
+  Sun,
   Swords,
   Trophy,
   Users,
@@ -23,10 +25,12 @@ import {
   WifiOff,
   X,
 } from 'lucide-react';
+import type { AppTheme } from '../App';
 import { TERRITORY_BY_ID, ZONE_BY_ID } from '../data/cagliariMap';
 import {
   areConnectedOwned,
   formatMatchDuration,
+  getControlledZones,
   getPlayerTerritories,
   hasMandatoryTris,
   isAiControlled,
@@ -71,6 +75,8 @@ interface GameBoardProps {
   snapshot: SessionSnapshot;
   game: ClientGameView;
   manager: RoomManager;
+  theme: AppTheme;
+  onToggleTheme: () => void;
 }
 
 const PHASE_STEPS: { key: 'REINFORCE' | 'ATTACK' | 'FORTIFY'; num: string; label: string }[] = [
@@ -79,7 +85,13 @@ const PHASE_STEPS: { key: 'REINFORCE' | 'ATTACK' | 'FORTIFY'; num: string; label
   { key: 'FORTIFY', num: '3', label: 'Sposta' },
 ];
 
-export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager }) => {
+export const GameBoard: React.FC<GameBoardProps> = ({
+  snapshot,
+  game,
+  manager,
+  theme,
+  onToggleTheme,
+}) => {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [targetId, setTargetId] = useState<string | null>(null);
   const [diceChoice, setDiceChoice] = useState<number>(3);
@@ -939,6 +951,17 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
           </div>
 
           <div className="topbar-actions">
+            {/* Desktop Theme Toggle (PC >= 1024px; on mobile/tablet accessible in Info & Lobby) */}
+            <button
+              type="button"
+              className="topbar-theme-btn"
+              onClick={onToggleTheme}
+              aria-label={theme === 'night' ? 'Passa al tema Giorno' : 'Passa al tema Notte sul Golfo'}
+              title={theme === 'night' ? 'Tema: Notte sul Golfo (tocca per Giorno)' : 'Tema: Giorno (tocca per Notte)'}
+            >
+              {theme === 'night' ? <Sun size={16} aria-hidden="true" /> : <Moon size={16} aria-hidden="true" />}
+            </button>
+
             {/* Inline Volume Slider Bar on PC / Wide Desktop (>= 1024px) */}
             <div className="topbar-volume-inline" aria-label="Controllo volume">
               <button
@@ -1123,6 +1146,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
             const col = COLOR_BY_ID[p.color];
             const showEliminated =
               p.eliminated && !(isDiceRolling && game.lastCombat?.defenderId === p.id);
+            const controlled = showEliminated ? [] : getControlledZones(displayedGame, p.id);
             const isTurn = idx === game.currentPlayerIndex && displayedGame.phase !== 'GAME_OVER';
             const isOffline =
               snapshot.kind !== 'local' && !p.isBot && !p.connected && !showEliminated;
@@ -1137,6 +1161,15 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
               >
                 <span className="player-pill-dot" aria-hidden="true" />
                 <span className="player-pill-name">{p.name}</span>
+                {controlled.length > 0 && !showEliminated && (
+                  <span
+                    className="player-pill-crown"
+                    title={`Controlla ${controlled.map((z) => ZONE_BY_ID[z].shortName).join(', ')}`}
+                    aria-hidden="true"
+                  >
+                    👑
+                  </span>
+                )}
                 {showEliminated ? (
                   <span className="player-pill-stat">OUT</span>
                 ) : (
@@ -1783,6 +1816,8 @@ export const GameBoard: React.FC<GameBoardProps> = ({ snapshot, game, manager })
         isOnline={snapshot.kind !== 'local'}
         isHost={isHost}
         myPlayerId={snapshot.myPlayerId}
+        theme={theme}
+        onToggleTheme={onToggleTheme}
         onToggleBotTakeover={(pid) => manager.togglePlayerBotTakeover(pid)}
         onPreviewEasterEgg={(territoryId) => {
           unlockAudio();

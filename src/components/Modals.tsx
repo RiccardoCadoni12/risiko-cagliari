@@ -6,15 +6,18 @@ import {
   Check,
   Clock,
   Copy,
+  Moon,
   Play,
   ScrollText,
   Sparkles,
+  Sun,
   Swords,
   UserCheck,
   Users,
   Wand2,
   X,
 } from 'lucide-react';
+import type { AppTheme } from '../App';
 import { TERRITORY_BY_ID, ZONES, ZONE_BY_ID, ZONE_TERRITORIES } from '../data/cagliariMap';
 import {
   MISSION_BY_ID,
@@ -125,20 +128,22 @@ const IllustratedCard: React.FC<{
   const zone = terr ? ZONE_BY_ID[terr.zone] : null;
 
   const content = (
-    <>
+    <div className="rcard-inner-frame">
       <div
         className="rcard-top-stripe"
         style={{ background: zone ? zone.tint : meta.accent }}
       >
         <span>{zone ? zone.shortName : 'Carta Speciale'}</span>
       </div>
-      <div className="rcard-emblem" aria-hidden="true">
-        <CardSymbolIcon symbol={card.symbol} size={42} />
+      <div className="rcard-emblem-halo" style={{ '--emblem-accent': meta.accent } as React.CSSProperties}>
+        <div className="rcard-emblem" aria-hidden="true">
+          <CardSymbolIcon symbol={card.symbol} size={42} />
+        </div>
       </div>
       <div className="rcard-symbol">{meta.label}</div>
       <div className="rcard-name">{card.label}</div>
       {ownsTerritory && <span className="card-bonus-tag">+2 armate extra</span>}
-    </>
+    </div>
   );
 
   if (onClick) {
@@ -573,6 +578,26 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
     >
       {winner && (
         <div className="victory-hero-card" style={{ '--win-col': winnerColor.fill } as React.CSSProperties}>
+          <div className="victory-confetti-layer" aria-hidden="true">
+            {Array.from({ length: 22 }).map((_, idx) => {
+              const palette = [winnerColor.fill, '#FFE066', '#B91C2E', '#1B5AA8', '#34D399', '#FFFFFF'];
+              return (
+                <span
+                  key={idx}
+                  className="confetti-piece"
+                  style={
+                    {
+                      '--cf-x': `${(idx * 4.7 + (idx % 3) * 2) % 98}%`,
+                      '--cf-delay': `${(idx % 7) * 0.22}s`,
+                      '--cf-dur': `${2.4 + (idx % 5) * 0.35}s`,
+                      '--cf-col': palette[idx % palette.length],
+                      '--cf-rot': `${(idx * 37) % 360}deg`,
+                    } as React.CSSProperties
+                  }
+                />
+              );
+            })}
+          </div>
           <div className="victory-trophy-badge" aria-hidden="true">
             🏆
           </div>
@@ -711,6 +736,8 @@ interface LogAndPlayersModalProps {
   isOnline: boolean;
   isHost: boolean;
   myPlayerId: string;
+  theme?: AppTheme;
+  onToggleTheme?: () => void;
   onToggleBotTakeover?: (playerId: string) => void;
   onPreviewEasterEgg?: (territoryId: string) => void;
   onLeave: () => void;
@@ -725,6 +752,8 @@ export const RoomInfoModal: React.FC<LogAndPlayersModalProps> = ({
   isOnline,
   isHost,
   myPlayerId,
+  theme = 'night',
+  onToggleTheme,
   onToggleBotTakeover,
   onPreviewEasterEgg,
   onLeave,
@@ -750,6 +779,18 @@ export const RoomInfoModal: React.FC<LogAndPlayersModalProps> = ({
 
   return (
     <NativeModal open={open} onClose={onClose} title="Stanza, Giocatori & Cronaca" id="info-modal">
+      {onToggleTheme && (
+        <div className="info-theme-bar">
+          <span className="info-duration-left">
+            {theme === 'night' ? <Moon size={15} aria-hidden="true" /> : <Sun size={15} aria-hidden="true" />}
+            <span>Aspetto Plancia</span>
+            <strong>{theme === 'night' ? 'Notte sul Golfo' : 'Calcare & Sole'}</strong>
+          </span>
+          <button type="button" className="btn-secondary btn-compact" onClick={onToggleTheme}>
+            {theme === 'night' ? '☀️ Giorno' : '🌙 Notte'}
+          </button>
+        </div>
+      )}
       {isOnline && (
         <div className="share-strip">
           <div>

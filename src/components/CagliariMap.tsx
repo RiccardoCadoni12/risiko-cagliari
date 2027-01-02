@@ -5,9 +5,12 @@ import {
   TERRITORIES,
   TERRITORY_BY_ID,
   TERRITORY_PATH_BY_ID,
+  ZONES,
   ZONE_BY_ID,
+  ZONE_TERRITORIES,
+  type ZoneId,
 } from '../data/cagliariMap';
-import { COLOR_BY_ID, type ClientGameView, type ReinforceEvent } from '../game/types';
+import { COLOR_BY_ID, type ClientGameView, type CombatEvent, type ReinforceEvent } from '../game/types';
 
 interface CagliariMapProps {
   game: ClientGameView;
@@ -28,13 +31,23 @@ interface Transform {
 const MIN_SCALE = 0.85;
 const MAX_SCALE = 4.2;
 
-const CONTINENT_PILLS: { x: number; y: number; text: string; width: number }[] = [
-  { x: 56, y: 830, text: 'CAPOTERRA (+2)', width: 134 },
-  { x: 338, y: 28, text: 'SESTU (+2)', width: 96 },
-  { x: 718, y: 40, text: 'QUARTUCCIU (+2)', width: 140 },
-  { x: 1072, y: 118, text: 'QUARTU (+4)', width: 112 },
-  { x: 1324, y: 326, text: 'VILLASIMIUS (+3)', width: 138 },
+const CONTINENT_PILLS: { zoneId: ZoneId; x: number; y: number; text: string; width: number }[] = [
+  { zoneId: 'capoterra', x: 56, y: 830, text: 'CAPOTERRA (+2)', width: 138 },
+  { zoneId: 'sestu', x: 338, y: 28, text: 'SESTU (+2)', width: 100 },
+  { zoneId: 'quartucciu', x: 718, y: 40, text: 'QUARTUCCIU (+2)', width: 144 },
+  { zoneId: 'quartu', x: 1072, y: 118, text: 'QUARTU (+4)', width: 116 },
+  { zoneId: 'villasimius', x: 1324, y: 326, text: 'VILLASIMIUS (+3)', width: 142 },
 ];
+
+function buildCurvedAttackPath(x1: number, y1: number, x2: number, y2: number): string {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const dist = Math.hypot(dx, dy) || 1;
+  const lift = Math.min(44, Math.max(16, dist * 0.22));
+  const mx = (x1 + x2) / 2 - (dy / dist) * lift;
+  const my = (y1 + y2) / 2 + (dx / dist) * lift;
+  return `M ${x1.toFixed(1)} ${y1.toFixed(1)} Q ${mx.toFixed(1)} ${my.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`;
+}
 
 export const CagliariMap: React.FC<CagliariMapProps> = ({
   game,
@@ -49,6 +62,8 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
   const [transform, setTransform] = useState<Transform>({ x: 0, y: 0, scale: 1 });
   const [showZoneOverlay, setShowZoneOverlay] = useState(false);
   const [activeReinforceFx, setActiveReinforceFx] = useState<ReinforceEvent | null>(null);
+  const [activeCombatFx, setActiveCombatFx] = useState<CombatEvent | null>(null);
+  const seenMapCombatId = useRef<number | null>(game.lastCombat?.id ?? null);
 
   // Trigger unmistakable reinforcement ripple + floating "+N" badge whenever troops are placed
   useEffect(() => {
@@ -60,6 +75,18 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
     }, 2250);
     return () => window.clearTimeout(t);
   }, [game.lastReinforce?.id]);
+
+  // Trigger animated battle arc & impact starburst on the map whenever a new combat occurs
+  useEffect(() => {
+    const ev = game.lastCombat;
+    if (!ev || ev.id === seenMapCombatId.current) return;
+    seenMapCombatId.current = ev.id;
+    setActiveCombatFx(ev);
+    const t = window.setTimeout(() => {
+      setActiveCombatFx((cur) => (cur?.id === ev.id ? null : cur));
+    }, 2800);
+    return () => window.clearTimeout(t);
+  }, [game.lastCombat?.id]);
 
   const pointers = useRef<Map<number, { x: number; y: number }>>(new Map());
   const gestureRef = useRef<{
@@ -259,6 +286,18 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
       .filter((x): x is NonNullable<typeof x> => Boolean(x));
   }, [hasFocusTargets, selectedId, targetId, targetIds]);
 
+  const controlledZoneOwners = useMemo(() => {
+    const map = new Map<ZoneId, string>();
+    for (const z of ZONES) {
+      const tids = ZONE_TERRITORIES[z.id];
+      const first = tids[0] ? game.territories[tids[0]]?.ownerId : null;
+      if (first && tids.every((tid) => game.territories[tid]?.ownerId === first)) {
+        map.set(z.id, first);
+      }
+    }
+    return map;
+  }, [game.territories]);
+
   const lastCombatArrow = useMemo(() => {
     if (hasFocusTargets) return null;
     const c = game.lastCombat;
@@ -266,8 +305,17 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
     const from = TERRITORY_BY_ID[c.fromId];
     const to = TERRITORY_BY_ID[c.toId];
     if (!from || !to) return null;
-    return { x1: from.cx, y1: from.cy, x2: to.cx, y2: to.cy, conquered: c.conquered };
-  }, [game.lastCombat, hasFocusTargets]);
+    return {
+      id: c.id,
+      x1: from.cx,
+      y1: from.cy - 5,
+      x2: to.cx,
+      y2: to.cy - 5,
+      path: buildCurvedAttackPath(from.cx, from.cy - 5, to.cx, to.cy - 5),
+      conquered: c.conquered,
+      isFresh: activeCombatFx?.id === c.id,
+    };
+  }, [game.lastCombat, hasFocusTargets, activeCombatFx?.id]);
 
   const reinforceTargetTerr = activeReinforceFx
     ? TERRITORY_BY_ID[activeReinforceFx.territoryId]
@@ -322,11 +370,23 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
             <stop offset="55%" stopColor="#FFE88A" stopOpacity="0.16" />
             <stop offset="100%" stopColor="#FFE88A" stopOpacity="0" />
           </linearGradient>
+          {/* Tactile parchment / limestone cartographic linen grain for deluxe tabletop relief */}
+          <pattern id="map-linen-grain" width="16" height="16" patternUnits="userSpaceOnUse">
+            <path d="M 0 16 L 16 0" stroke="#FFFDF5" strokeWidth="0.65" opacity="0.09" />
+            <path d="M -4 4 L 4 -4 M 12 20 L 20 12" stroke="#FFFDF5" strokeWidth="0.65" opacity="0.09" />
+            <circle cx="8" cy="8" r="0.6" fill="#0A1A2B" opacity="0.08" />
+          </pattern>
+          {/* Enamel tabletop token gloss highlight */}
+          <linearGradient id="token-gloss" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.48" />
+            <stop offset="48%" stopColor="#FFFFFF" stopOpacity="0.06" />
+            <stop offset="100%" stopColor="#000000" stopOpacity="0.22" />
+          </linearGradient>
           <clipPath id="dolphin-waterline-clip">
             <rect x="-46" y="-44" width="92" height="46" />
           </clipPath>
           <filter id="land-shadow" x="-8%" y="-8%" width="116%" height="116%">
-            <feDropShadow dx="0" dy="6" stdDeviation="8" floodColor="#071726" floodOpacity="0.48" />
+            <feDropShadow dx="0" dy="7" stdDeviation="9" floodColor="#05121F" floodOpacity="0.58" />
           </filter>
           <marker
             id="attack-arrow"
@@ -349,6 +409,17 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
             orient="auto-start-reverse"
           >
             <path d="M 0 1 L 10 5 L 0 9 z" fill="#FF3B4E" />
+          </marker>
+          <marker
+            id="attack-arrow-gold"
+            viewBox="0 0 10 10"
+            refX="7"
+            refY="5"
+            markerWidth="6"
+            markerHeight="6"
+            orient="auto-start-reverse"
+          >
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#FFE066" />
           </marker>
         </defs>
 
@@ -525,21 +596,43 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
                   d={organicPath}
                   fill={fillColor}
                   fillOpacity={dimOpacity}
-                  stroke={strokeColor}
-                  strokeWidth={strokeWidth}
+                  stroke={
+                    !isJustReinforced && !isSelected && !isChosenTarget && !isTarget && controlledZoneOwners.has(t.zone)
+                      ? '#FFE066'
+                      : strokeColor
+                  }
+                  strokeWidth={
+                    !isJustReinforced && !isSelected && !isChosenTarget && !isTarget && controlledZoneOwners.has(t.zone)
+                      ? 2.8
+                      : strokeWidth
+                  }
                   strokeDasharray={isTarget && !isChosenTarget ? '7 4' : undefined}
                   strokeLinejoin="round"
                   strokeLinecap="round"
                   className="territory-poly"
                 />
 
+                {/* Subtle tabletop cartographic linen grain & bevel depth */}
+                <path
+                  d={organicPath}
+                  fill="url(#map-linen-grain)"
+                  fillOpacity={dimOpacity}
+                  pointerEvents="none"
+                />
+
                 {!showZoneOverlay && (
                   <path
                     d={organicPath}
                     fill="none"
-                    stroke={zone.tint}
-                    strokeWidth="2.2"
-                    strokeOpacity={hasFocusTargets && !isSelected && !isTarget ? 0.1 : 0.28}
+                    stroke={controlledZoneOwners.has(t.zone) ? '#FFE066' : zone.tint}
+                    strokeWidth={controlledZoneOwners.has(t.zone) ? 3.2 : 2.2}
+                    strokeOpacity={
+                      controlledZoneOwners.has(t.zone)
+                        ? 0.62
+                        : hasFocusTargets && !isSelected && !isTarget
+                          ? 0.1
+                          : 0.28
+                    }
                     strokeLinejoin="round"
                     pointerEvents="none"
                   />
@@ -547,6 +640,44 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
               </g>
             );
           })}
+        </g>
+
+        {/* LAYER 2A-LANDMARKS: SUBTLE CAGLIARI ARCHITECTURAL WATERMARKS (NEVER OBSCURE NUMBERS) */}
+        <g pointerEvents="none" aria-hidden="true" opacity="0.24" fill="#FFFDF5" stroke="#FFFDF5" strokeLinecap="round" strokeLinejoin="round">
+          {/* Bastione di Saint Remy twin-arch silhouette near Castello */}
+          <g transform="translate(506, 540) scale(0.76)">
+            <rect x="-18" y="4" width="36" height="4" strokeWidth="0" />
+            <path d="M -15 4 V -7 H 15 V 4 M -10 4 V -2 A 4 4 0 0 1 -2 -2 V 4 M 2 4 V -2 A 4 4 0 0 1 10 -2 V 4" fill="none" strokeWidth="1.9" />
+            <path d="M -17 -7 H 17 M -6 -12 L 0 -16 L 6 -12 Z" fill="#FFFDF5" strokeWidth="1.2" />
+          </g>
+          {/* Sella del Diavolo iconic headland ridge at Capo Sant'Elia */}
+          <g transform="translate(758, 694) scale(0.9)">
+            <path d="M -26 6 Q -14 -9 -5 -3 Q 1 1 7 -6 Q 15 -11 26 6 Z" strokeWidth="0" />
+          </g>
+          {/* Spanish coastal watchtower (Torre Saracena) near Torre delle Stelle */}
+          <g transform="translate(1208, 560) scale(0.76)">
+            <path d="M -7 8 L -5 -9 H 5 L 7 8 Z" strokeWidth="0" />
+            <rect x="-7" y="-12" width="14" height="3" strokeWidth="0" />
+            <path d="M -7 -12 V -15 M -2 -12 V -15 M 3 -12 V -15 M 7 -12 V -15" fill="none" strokeWidth="1.6" />
+          </g>
+          {/* Villasimius coastal watchtower (Torre di Porto Giunco) */}
+          <g transform="translate(1312, 640) scale(0.76)">
+            <path d="M -6.5 8 L -4.5 -8 H 4.5 L 6.5 8 Z" strokeWidth="0" />
+            <rect x="-6.5" y="-11" width="13" height="3" strokeWidth="0" />
+          </g>
+          {/* Historic Sardinian Nuraghe silhouette at Capoterra & Quartu */}
+          <g transform="translate(106, 706) scale(0.78)">
+            <path d="M -10 8 L -6 -8 H 6 L 10 8 Z" strokeWidth="0" />
+            <path d="M -14 8 L -11 -1 H -6 M 6 -1 H 11 L 14 8" fill="none" strokeWidth="1.8" />
+          </g>
+          <g transform="translate(918, 368) scale(0.76)">
+            <path d="M -10 8 L -6 -8 H 6 L 10 8 Z" strokeWidth="0" />
+            <path d="M -14 8 L -11 -1 H -6 M 6 -1 H 11 L 14 8" fill="none" strokeWidth="1.8" />
+          </g>
+          {/* Santa Gilla lagoon reeds */}
+          <g transform="translate(226, 364) scale(0.82)" fill="none" strokeWidth="1.6">
+            <path d="M -8 8 Q -10 -2 -14 -8 M 0 8 Q 0 -3 2 -11 M 8 8 Q 10 -1 14 -7" />
+          </g>
         </g>
 
         {/* LAYER 2B: LIVING CAGLIARI WILDLIFE & COASTAL LIFE (FLAMINGOS, DOLPHINS, SAILBOATS, LIGHTHOUSES, SOARING SEAGULLS) */}
@@ -944,31 +1075,63 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
         ))}
 
         {lastCombatArrow && (
-          <line
-            x1={lastCombatArrow.x1}
-            y1={lastCombatArrow.y1}
-            x2={lastCombatArrow.x2}
-            y2={lastCombatArrow.y2}
-            stroke={lastCombatArrow.conquered ? '#FFE066' : '#FFADAD'}
-            strokeWidth="3.4"
-            strokeDasharray="6 4"
-            markerEnd="url(#attack-arrow)"
-            pointerEvents="none"
-            opacity="0.92"
-          />
+          <g key={`combat-arc-${lastCombatArrow.id}`} pointerEvents="none">
+            {/* Soft glow under curved battle arc */}
+            <path
+              d={lastCombatArrow.path}
+              fill="none"
+              stroke={lastCombatArrow.conquered ? '#FFE066' : '#FF3B4E'}
+              strokeWidth={lastCombatArrow.isFresh ? 8.5 : 5.5}
+              strokeLinecap="round"
+              opacity={lastCombatArrow.isFresh ? 0.34 : 0.16}
+            />
+            <path
+              d={lastCombatArrow.path}
+              fill="none"
+              stroke={lastCombatArrow.conquered ? '#FFE066' : '#FF9AA2'}
+              strokeWidth={lastCombatArrow.isFresh ? 4.4 : 3.2}
+              strokeDasharray={lastCombatArrow.isFresh ? '12 6' : '7 5'}
+              strokeLinecap="round"
+              markerEnd={lastCombatArrow.conquered ? 'url(#attack-arrow-gold)' : 'url(#attack-arrow-red)'}
+              className={lastCombatArrow.isFresh ? 'battle-arc-live' : ''}
+              opacity={lastCombatArrow.isFresh ? 0.98 : 0.78}
+            />
+            {/* Animated impact shockwave & starburst on defender when combat is fresh */}
+            {lastCombatArrow.isFresh && (
+              <g transform={`translate(${lastCombatArrow.x2}, ${lastCombatArrow.y2})`}>
+                <circle
+                  r="18"
+                  fill="none"
+                  stroke={lastCombatArrow.conquered ? '#FFE066' : '#FF5A67'}
+                  strokeWidth="4.5"
+                  className="combat-impact-ring"
+                />
+                {lastCombatArrow.conquered && (
+                  <path
+                    d="M 0 -28 L 5 -9 L 24 -14 L 10 0 L 24 14 L 5 9 L 0 28 L -5 9 L -24 14 L -10 0 L -24 -14 L -5 -9 Z"
+                    fill="#FFE066"
+                    className="combat-conquest-star"
+                  />
+                )}
+              </g>
+            )}
+          </g>
         )}
 
-        {/* LAYER 5: ARMY TOKENS & ACTION MARKERS */}
+        {/* LAYER 5: ENAMEL TABLETOP ARMY TOKENS & ACTION MARKERS */}
         <g pointerEvents="none">
           {TERRITORIES.map((t) => {
             const state = game.territories[t.id];
+            const armies = state?.armies ?? 0;
             const ownerColor = state ? playerColorMap.get(state.ownerId) : undefined;
             const isSelected = selectedId === t.id;
             const isTarget = targetIds.has(t.id);
             const isChosenTarget = targetId === t.id;
             const isSelectable = selectableIds.has(t.id);
             const isJustReinforced = activeReinforceFx?.territoryId === t.id;
+            const isFortress = armies >= 8;
             const dimmed = hasFocusTargets && !isSelected && !isTarget;
+            const tokenR = isJustReinforced ? 20 : isSelected || isChosenTarget ? 18.5 : isFortress ? 17.2 : 16;
 
             return (
               <g
@@ -976,8 +1139,11 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
                 transform={`translate(${t.cx}, ${t.cy})`}
                 opacity={dimmed ? 0.55 : 1}
               >
+                {/* Grounded tabletop contact shadow */}
+                <ellipse cx="0" cy="11.5" rx={tokenR * 0.86} ry="5" fill="#061424" opacity="0.46" />
+                {/* Outer enamel token body */}
                 <circle
-                  r={isJustReinforced ? 20 : isSelected || isChosenTarget ? 18.5 : 16}
+                  r={tokenR}
                   cy="-5"
                   fill={ownerColor?.dark ?? '#222'}
                   stroke={
@@ -987,17 +1153,46 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
                         ? '#FF3B4E'
                         : isSelected || isTarget
                           ? '#FFFFFF'
-                          : '#F8F4EC'
+                          : isFortress
+                            ? '#F4CF5B'
+                            : '#F8F4EC'
                   }
-                  strokeWidth={isJustReinforced || isSelected || isChosenTarget ? 3.6 : 2.2}
+                  strokeWidth={isJustReinforced || isSelected || isChosenTarget ? 3.6 : isFortress ? 2.7 : 2.2}
                 />
+                {/* Glossy enamel top reflection */}
+                <circle r={Math.max(1, tokenR - 1.8)} cy="-5" fill="url(#token-gloss)" />
+                {/* Inner micro metallic ring */}
+                <circle
+                  r={Math.max(1, tokenR - 3.6)}
+                  cy="-5"
+                  fill="none"
+                  stroke="#FFFFFF"
+                  strokeOpacity={isFortress ? 0.34 : 0.2}
+                  strokeWidth="0.9"
+                />
+                {/* Golden fortress star crest on top when territory has >= 8 armies */}
+                {isFortress && !isTarget && (
+                  <g transform={`translate(0, ${-5 - tokenR + 0.5})`}>
+                    <circle r="5.8" fill="#1A1204" stroke="#F4CF5B" strokeWidth="1.2" />
+                    <text
+                      y="0.5"
+                      textAnchor="middle"
+                      dominantBaseline="central"
+                      fontSize="7.5"
+                      fill="#FFE066"
+                      fontWeight="900"
+                    >
+                      ★
+                    </text>
+                  </g>
+                )}
                 <text
                   y="-4.5"
                   textAnchor="middle"
                   dominantBaseline="central"
                   className="army-count-text"
                 >
-                  {state?.armies ?? 0}
+                  {armies}
                 </text>
 
                 {/* Action marker on attackable/fortifiable targets */}
@@ -1106,30 +1301,46 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
           })}
         </g>
 
-        {/* LAYER 8: CONTINENT HEADER PILLS (ALWAYS VISIBLE ABOVE ALL POLYGONS!) */}
+        {/* LAYER 8: CONTINENT HEADER PILLS (GLOW GOLD WITH OWNER DOT WHEN FULLY CONQUERED!) */}
         <g className="continent-rim-labels" pointerEvents="none" aria-hidden="true">
-          {CONTINENT_PILLS.map((c) => (
-            <g key={c.text} transform={`translate(${c.x}, ${c.y})`}>
-              <rect
-                x={-c.width / 2}
-                y={-11}
-                width={c.width}
-                height={22}
-                rx={11}
-                fill="rgba(8, 25, 44, 0.88)"
-                stroke="rgba(255, 231, 173, 0.55)"
-                strokeWidth="1.2"
-              />
-              <text
-                y={0.5}
-                textAnchor="middle"
-                dominantBaseline="central"
-                className="continent-tag"
-              >
-                {c.text}
-              </text>
-            </g>
-          ))}
+          {CONTINENT_PILLS.map((c) => {
+            const ownerId = controlledZoneOwners.get(c.zoneId);
+            const ownerCol = ownerId ? playerColorMap.get(ownerId) : null;
+            const pillW = ownerCol ? c.width + 20 : c.width;
+            return (
+              <g key={c.text} transform={`translate(${c.x}, ${c.y})`}>
+                <rect
+                  x={-pillW / 2}
+                  y={-11.5}
+                  width={pillW}
+                  height={23}
+                  rx={11.5}
+                  fill={ownerCol ? 'rgba(26, 20, 4, 0.94)' : 'rgba(8, 25, 44, 0.88)'}
+                  stroke={ownerCol ? '#FFE066' : 'rgba(255, 231, 173, 0.55)'}
+                  strokeWidth={ownerCol ? 2.1 : 1.2}
+                />
+                {ownerCol && (
+                  <circle
+                    cx={-pillW / 2 + 12}
+                    cy={0}
+                    r="5"
+                    fill={ownerCol.fill}
+                    stroke="#FFE066"
+                    strokeWidth="1.2"
+                  />
+                )}
+                <text
+                  x={ownerCol ? 6 : 0}
+                  y={0.5}
+                  textAnchor="middle"
+                  dominantBaseline="central"
+                  className={`continent-tag ${ownerCol ? 'is-conquered' : ''}`}
+                >
+                  {ownerCol ? `👑 ${c.text}` : c.text}
+                </text>
+              </g>
+            );
+          })}
         </g>
 
         {/* LAYER 9: LIVE REINFORCEMENT PLACEMENT ANIMATION (RIPPLE RINGS + FLOATING +N BADGE) */}

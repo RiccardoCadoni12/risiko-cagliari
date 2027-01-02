@@ -2,19 +2,21 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   Bot,
   Check,
-  Compass,
   Copy,
   HelpCircle,
   MessageCircle,
+  Moon,
   Play,
   Share2,
   Smartphone,
+  Sun,
   Trash2,
   UserPlus,
   Users,
   Wifi,
   WifiOff,
 } from 'lucide-react';
+import type { AppTheme } from '../App';
 import {
   COLOR_BY_ID,
   MAX_PLAYERS,
@@ -27,6 +29,7 @@ import {
   type RoomManager,
   type SessionSnapshot,
 } from '../net/p2pRoom';
+import { CagliariSunsetBackdrop, RisikoCagliariCrest } from './CagliariIcons';
 import { ChatDrawer } from './ChatDrawer';
 
 interface LobbyScreenProps {
@@ -34,6 +37,8 @@ interface LobbyScreenProps {
   manager: RoomManager;
   initialRoomCode: string;
   onOpenRules: () => void;
+  theme: AppTheme;
+  onToggleTheme: () => void;
 }
 
 export const LobbyScreen: React.FC<LobbyScreenProps> = ({
@@ -41,6 +46,8 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
   manager,
   initialRoomCode,
   onOpenRules,
+  theme,
+  onToggleTheme,
 }) => {
   const [name, setName] = useState(() => getSavedPlayerName() || '');
   const [joinCode, setJoinCode] = useState(initialRoomCode);
@@ -108,13 +115,23 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
     const me = room.lobbyPlayers.find((p) => p.id === snapshot.myPlayerId);
     return (
       <main className="lobby-shell">
+        <CagliariSunsetBackdrop />
         <div className="lobby-card">
           <header className="lobby-topbar">
             <div className="brand-inline">
-              <Compass size={22} aria-hidden="true" />
+              <RisikoCagliariCrest size={30} />
               <span>Risiko Cagliari</span>
             </div>
             <div className="lobby-topbar-right">
+              <button
+                type="button"
+                className="theme-pill-btn"
+                onClick={onToggleTheme}
+                aria-label={theme === 'night' ? 'Passa al tema Giorno' : 'Passa al tema Notte sul Golfo'}
+                title={theme === 'night' ? 'Tema: Notte sul Golfo' : 'Tema: Giorno'}
+              >
+                {theme === 'night' ? <Sun size={14} aria-hidden="true" /> : <Moon size={14} aria-hidden="true" />}
+              </button>
               <button
                 type="button"
                 className={`lobby-chat-btn ${lobbyChatOpen ? 'active' : ''}`}
@@ -361,10 +378,31 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
   // === HOME / LANDING SCREEN ===
   return (
     <main className="lobby-shell">
+      <CagliariSunsetBackdrop />
       <div className="lobby-card home-card">
+        <div className="home-top-utility">
+          <span className="home-edition-tag">EDIZIONE CASTEDDU · 2–6 GIOCATORI</span>
+          <button
+            type="button"
+            className="theme-pill-btn"
+            onClick={onToggleTheme}
+            aria-label={theme === 'night' ? 'Passa al tema Giorno' : 'Passa al tema Notte sul Golfo'}
+          >
+            {theme === 'night' ? (
+              <>
+                <Sun size={13} aria-hidden="true" /> Giorno
+              </>
+            ) : (
+              <>
+                <Moon size={13} aria-hidden="true" /> Notte
+              </>
+            )}
+          </button>
+        </div>
+
         <header className="home-hero">
-          <div className="crest-mark" aria-hidden="true">
-            <Compass size={32} />
+          <div className="crest-mark crest-heraldic" aria-hidden="true">
+            <RisikoCagliariCrest size={78} />
           </div>
           <h1 className="home-title">Risiko Cagliari</h1>
           <p className="home-subtitle">
