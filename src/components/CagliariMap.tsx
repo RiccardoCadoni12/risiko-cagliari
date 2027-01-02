@@ -15,6 +15,7 @@ import { COLOR_BY_ID, type ClientGameView, type CombatEvent, type ReinforceEvent
 interface CagliariMapProps {
   game: ClientGameView;
   isMyTurn: boolean;
+  isCombatRolling?: boolean;
   selectedId: string | null;
   targetId: string | null;
   targetIds: Set<string>;
@@ -52,6 +53,7 @@ function buildCurvedAttackPath(x1: number, y1: number, x2: number, y2: number): 
 export const CagliariMap: React.FC<CagliariMapProps> = ({
   game,
   isMyTurn,
+  isCombatRolling = false,
   selectedId,
   targetId,
   targetIds,
@@ -63,7 +65,7 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
   const [showZoneOverlay, setShowZoneOverlay] = useState(false);
   const [activeReinforceFx, setActiveReinforceFx] = useState<ReinforceEvent | null>(null);
   const [activeCombatFx, setActiveCombatFx] = useState<CombatEvent | null>(null);
-  const seenMapCombatId = useRef<number | null>(game.lastCombat?.id ?? null);
+  const seenSettledCombatId = useRef<number | null>(game.lastCombat?.id ?? null);
 
   // Trigger unmistakable reinforcement ripple + floating "+N" badge whenever troops are placed
   useEffect(() => {
@@ -76,17 +78,17 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
     return () => window.clearTimeout(t);
   }, [game.lastReinforce?.id]);
 
-  // Trigger animated battle arc & impact starburst on the map whenever a new combat occurs
+  // Trigger outcome impact shockwave & conquest starburst ONLY AFTER dice finish rolling (zero spoilers!)
   useEffect(() => {
     const ev = game.lastCombat;
-    if (!ev || ev.id === seenMapCombatId.current) return;
-    seenMapCombatId.current = ev.id;
+    if (!ev || isCombatRolling || ev.id === seenSettledCombatId.current) return;
+    seenSettledCombatId.current = ev.id;
     setActiveCombatFx(ev);
     const t = window.setTimeout(() => {
       setActiveCombatFx((cur) => (cur?.id === ev.id ? null : cur));
-    }, 2800);
+    }, 2200);
     return () => window.clearTimeout(t);
-  }, [game.lastCombat?.id]);
+  }, [game.lastCombat?.id, isCombatRolling]);
 
   const pointers = useRef<Map<number, { x: number; y: number }>>(new Map());
   const gestureRef = useRef<{
@@ -305,6 +307,7 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
     const from = TERRITORY_BY_ID[c.fromId];
     const to = TERRITORY_BY_ID[c.toId];
     if (!from || !to) return null;
+    const isRolling = isCombatRolling;
     return {
       id: c.id,
       x1: from.cx,
@@ -312,10 +315,11 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
       x2: to.cx,
       y2: to.cy - 5,
       path: buildCurvedAttackPath(from.cx, from.cy - 5, to.cx, to.cy - 5),
-      conquered: c.conquered,
-      isFresh: activeCombatFx?.id === c.id,
+      isRolling,
+      conquered: isRolling ? false : c.conquered,
+      isFreshImpact: !isRolling && activeCombatFx?.id === c.id,
     };
-  }, [game.lastCombat, hasFocusTargets, activeCombatFx?.id]);
+  }, [game.lastCombat, hasFocusTargets, isCombatRolling, activeCombatFx?.id]);
 
   const reinforceTargetTerr = activeReinforceFx
     ? TERRITORY_BY_ID[activeReinforceFx.territoryId]
@@ -1352,28 +1356,46 @@ export const CagliariMap: React.FC<CagliariMapProps> = ({
 
         {lastCombatArrow && (
           <g key={`combat-arc-${lastCombatArrow.id}`} pointerEvents="none">
-            {/* Soft glow under curved battle arc */}
+            {/* Soft glow under curved battle arc (neutral white while dice roll — zero spoilers!) */}
             <path
               d={lastCombatArrow.path}
               fill="none"
-              stroke={lastCombatArrow.conquered ? '#FFE066' : '#FF3B4E'}
-              strokeWidth={lastCombatArrow.isFresh ? 8.5 : 5.5}
+              stroke={
+                lastCombatArrow.isRolling
+                  ? '#BAE6FD'
+                  : lastCombatArrow.conquered
+                    ? '#FFE066'
+                    : '#FF3B4E'
+              }
+              strokeWidth={lastCombatArrow.isRolling || lastCombatArrow.isFreshImpact ? 8.5 : 5.5}
               strokeLinecap="round"
-              opacity={lastCombatArrow.isFresh ? 0.34 : 0.16}
+              opacity={lastCombatArrow.isRolling || lastCombatArrow.isFreshImpact ? 0.36 : 0.16}
             />
             <path
               d={lastCombatArrow.path}
               fill="none"
-              stroke={lastCombatArrow.conquered ? '#FFE066' : '#FF9AA2'}
-              strokeWidth={lastCombatArrow.isFresh ? 4.4 : 3.2}
-              strokeDasharray={lastCombatArrow.isFresh ? '12 6' : '7 5'}
+              stroke={
+                lastCombatArrow.isRolling
+                  ? '#FFFFFF'
+                  : lastCombatArrow.conquered
+                    ? '#FFE066'
+                    : '#FF9AA2'
+              }
+              strokeWidth={lastCombatArrow.isRolling || lastCombatArrow.isFreshImpact ? 4.4 : 3.2}
+              strokeDasharray={lastCombatArrow.isRolling || lastCombatArrow.isFreshImpact ? '12 6' : '7 5'}
               strokeLinecap="round"
-              markerEnd={lastCombatArrow.conquered ? 'url(#attack-arrow-gold)' : 'url(#attack-arrow-red)'}
-              className={lastCombatArrow.isFresh ? 'battle-arc-live' : ''}
-              opacity={lastCombatArrow.isFresh ? 0.98 : 0.78}
+              markerEnd={
+                lastCombatArrow.isRolling
+                  ? 'url(#attack-arrow)'
+                  : lastCombatArrow.conquered
+                    ? 'url(#attack-arrow-gold)'
+                    : 'url(#attack-arrow-red)'
+              }
+              className={lastCombatArrow.isRolling || lastCombatArrow.isFreshImpact ? 'battle-arc-live' : ''}
+              opacity={lastCombatArrow.isRolling || lastCombatArrow.isFreshImpact ? 0.98 : 0.78}
             />
-            {/* Animated impact shockwave & starburst on defender when combat is fresh */}
-            {lastCombatArrow.isFresh && (
+            {/* Animated impact shockwave & starburst on defender ONLY AFTER dice finish rolling */}
+            {lastCombatArrow.isFreshImpact && (
               <g transform={`translate(${lastCombatArrow.x2}, ${lastCombatArrow.y2})`}>
                 <circle
                   r="18"

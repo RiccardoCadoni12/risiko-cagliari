@@ -1347,6 +1347,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
         <CagliariMap
           game={displayedGame}
           isMyTurn={isMyTurn && !isDiceRolling}
+          isCombatRolling={isDiceRolling}
           selectedId={selectedId}
           targetId={targetId}
           targetIds={targetIds}
