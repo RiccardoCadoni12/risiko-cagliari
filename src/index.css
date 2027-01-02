@@ -2879,9 +2879,9 @@ dialog.app-modal::backdrop {
   gap: 0.45rem;
 }
 
-.is-winner-row {
-  border-color: var(--gold) !important;
-  background: var(--gold-soft) !important;
+.score-row.is-winner-row {
+  border-color: var(--gold);
+  background: var(--gold-soft);
 }
 
 .victory-modal-actions {
@@ -5283,6 +5283,7 @@ dialog.app-modal::backdrop {
   --sea-mid: #1a3a5e;
   --ink: #f4eee1;
   --ink-muted: #9eb9d4;
+  --gold-soft: #2e2409;
   --border-soft: rgba(244, 207, 91, 0.22);
   --border-strong: rgba(244, 207, 91, 0.38);
   --cagliari-blue: #2f7bd6;
@@ -5566,9 +5567,24 @@ dialog.app-modal::backdrop {
 }
 
 :root[data-theme='night'] .score-row.is-winner-row {
-  background: #2e2409;
+  background: linear-gradient(135deg, #3b2b07 0%, #241a05 100%);
   border-color: #f4cf5b;
   color: #fffdf7;
+  box-shadow: 0 0 0 1px rgba(244, 207, 91, 0.28);
+}
+
+:root[data-theme='night'] .score-row.is-winner-row .score-name strong {
+  color: #ffe8a3;
+}
+
+:root[data-theme='night'] .score-row.is-winner-row .score-name span {
+  color: #f3e6c8;
+}
+
+:root[data-theme='night'] .btn-ghost-sm {
+  background: #2e2409;
+  color: #fde68a;
+  border-color: rgba(244, 207, 91, 0.42);
 }
 
 :root[data-theme='night'] .egg-preview-btn:hover {
