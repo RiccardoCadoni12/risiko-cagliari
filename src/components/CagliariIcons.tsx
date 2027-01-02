@@ -377,7 +377,7 @@ export const CardSymbolIcon: React.FC<{
     case 'fante':
       return <CarloFeliceIcon size={size} className={className} />;
     case 'cavaliere':
-      return <CavaliereIcon size={size} className={className} />;
+      return <CagliariShieldIcon size={size} className={className} />;
     case 'cannone':
       return <IchnusaIcon size={size} className={className} />;
     case 'jolly':

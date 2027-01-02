@@ -238,11 +238,11 @@ export function evaluateCardTris(
         label = '3 Carlo Felice';
       } else {
         baseBonus = 8;
-        label = '3 Cavalieri';
+        label = '3 Scudi Cagliari';
       }
     } else if (a !== b && b !== c && a !== c) {
       baseBonus = 10;
-      label = '1 Carlo Felice, 1 Cavaliere, 1 Ichnusa';
+      label = '1 Carlo Felice, 1 Scudo Cagliari, 1 Ichnusa';
     }
   }
 

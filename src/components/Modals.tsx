@@ -109,7 +109,7 @@ export const NativeModal: React.FC<NativeModalProps> = ({ open, onClose, title, 
 
 export const SYMBOL_META: Record<CardSymbol, { label: string; emoji: string; accent: string }> = {
   fante: { label: 'Carlo Felice', emoji: '🗿', accent: '#2D4A3E' },
-  cavaliere: { label: 'Cavaliere', emoji: '🐎', accent: '#1E8254' },
+  cavaliere: { label: 'Scudo Cagliari', emoji: '🛡️', accent: '#B91C2E' },
   cannone: { label: 'Ichnusa', emoji: '🍺', accent: '#9E4F16' },
   jolly: { label: 'Jolly', emoji: '⭐', accent: '#D4830A' },
 };
